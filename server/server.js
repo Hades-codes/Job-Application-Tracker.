@@ -1,0 +1,64 @@
+import 'dotenv/config';
+import express from 'express';
+import cors from 'cors';
+import { pathToFileURL } from 'url';
+import connectDB from './config/db.js';
+import healthRoutes from './routes/healthRoutes.js';
+import { notFound } from './middleware/notFoundMiddleware.js';
+import { errorHandler } from './middleware/errorMiddleware.js';
+
+const app = express();
+
+const allowedOrigins = [
+  process.env.CLIENT_URL || 'http://localhost:5173',
+  process.env.APP_URL,
+].filter(Boolean);
+
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      // Allow requests with no origin (e.g., curl, Postman, server-to-server)
+      if (!origin || allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+      return callback(new Error('Not allowed by CORS'));
+    },
+    credentials: true,
+  })
+);
+
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+
+// API routes
+app.use('/api/health', healthRoutes);
+
+// Centralized 404 and error handling middleware
+app.use(notFound);
+app.use(errorHandler);
+
+const PORT = Number(process.env.PORT) || 5000;
+
+const startServer = async () => {
+  try {
+    await connectDB();
+    app.listen(PORT, () => {
+      console.log(
+        `JobTrack server running in ${process.env.NODE_ENV || 'development'} mode on port ${PORT}`
+      );
+    });
+  } catch (error) {
+    console.error(`Failed to start server: ${error.message}`);
+    process.exit(1);
+  }
+};
+
+const isMainModule =
+  process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
+
+if (isMainModule && process.env.SKIP_SERVER_LISTEN !== 'true') {
+  startServer();
+}
+
+export { startServer };
+export default app;

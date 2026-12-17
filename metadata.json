@@ -1,0 +1,6 @@
+{
+  "name": "JobTrack",
+  "description": "Full-stack Job Application Tracker built with React, Vite, Tailwind CSS, Node.js, Express, and MongoDB.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
