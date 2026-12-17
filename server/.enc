@@ -1,4 +1,0 @@
-PORT=5000
-NODE_ENV=development
-CLIENT_URL=http://localhost:5173
-MONGO_URI=mongodb+srv://vineetwathurkar8483_db_user:<db_password>@cluster0.ddl9fel.mongodb.net/
