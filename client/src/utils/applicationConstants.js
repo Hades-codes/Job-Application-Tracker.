@@ -8,6 +8,15 @@ export const APPLICATION_STATUSES = [
   'Offer Received',
 ];
 
+export const JOB_SOURCES = [
+  'LinkedIn',
+  'Indeed',
+  'Company Website',
+  'Referral',
+  'Naukri',
+  'Other',
+];
+
 export const SORT_OPTIONS = [
   { value: '-appliedDate', label: 'Applied Date (Newest First)' },
   { value: 'appliedDate', label: 'Applied Date (Oldest First)' },
@@ -50,18 +59,28 @@ export const isValidEmail = (value) => {
 };
 
 export const STATUS_COLORS = {
-  Applied: '#3b82f6',
-  Interview: '#f59e0b',
-  Selected: '#10b981',
-  Rejected: '#f43f5e',
-  'Offer Received': '#4f46e5',
+  Applied: '#0369A1',
+  Interview: '#B45309',
+  Selected: '#15803D',
+  Rejected: '#BA1A1A',
+  'Offer Received': '#3525CD',
 };
 
 export const JOB_TYPE_COLORS = {
-  Internship: '#4f46e5',
-  'Full-time': '#0ea5e9',
-  'Part-time': '#f59e0b',
-  Contract: '#10b981',
+  Internship: '#3525CD',
+  'Full-time': '#0369A1',
+  'Part-time': '#B45309',
+  Contract: '#15803D',
+};
+
+export const SOURCE_COLORS = {
+  LinkedIn: '#0369A1',
+  Indeed: '#3525CD',
+  'Company Website': '#4F46E5',
+  Referral: '#15803D',
+  Naukri: '#B45309',
+  Other: '#777587',
+  Unknown: '#918FA1',
 };
 
 export const formatMonthLabel = (ym) => {
@@ -101,6 +120,13 @@ const WORKSPACE_PREFS_KEY = 'jobtrack_workspace_preferences';
 const DEFAULT_PREFERENCES = {
   displayName: 'Job Seeker',
   defaultJobType: 'Internship',
+  weeklyGoal: 8,
+  enable3D: true,
+};
+
+export const applyMotionPreference = (enable3D) => {
+  if (typeof document === 'undefined') return;
+  document.documentElement.classList.toggle('no-3d', enable3D === false);
 };
 
 export const getWorkspacePreferences = () => {
@@ -116,25 +142,58 @@ export const getWorkspacePreferences = () => {
     const defaultJobType = JOB_TYPES.includes(parsed?.defaultJobType)
       ? parsed.defaultJobType
       : DEFAULT_PREFERENCES.defaultJobType;
-    return { displayName, defaultJobType };
+    const parsedGoal = Number.parseInt(parsed?.weeklyGoal, 10);
+    const weeklyGoal =
+      Number.isFinite(parsedGoal) && parsedGoal >= 1 && parsedGoal <= 100
+        ? parsedGoal
+        : DEFAULT_PREFERENCES.weeklyGoal;
+    const enable3D =
+      typeof parsed?.enable3D === 'boolean'
+        ? parsed.enable3D
+        : DEFAULT_PREFERENCES.enable3D;
+    applyMotionPreference(enable3D);
+    return { displayName, defaultJobType, weeklyGoal, enable3D };
   } catch {
     return { ...DEFAULT_PREFERENCES };
   }
 };
 
 export const saveWorkspacePreferences = (prefs) => {
+  const current = getWorkspacePreferences();
+  const parsedGoal = Number.parseInt(prefs?.weeklyGoal ?? current.weeklyGoal, 10);
   const next = {
     displayName:
       typeof prefs?.displayName === 'string' && prefs.displayName.trim()
         ? prefs.displayName.trim()
-        : DEFAULT_PREFERENCES.displayName,
+        : current.displayName,
     defaultJobType: JOB_TYPES.includes(prefs?.defaultJobType)
       ? prefs.defaultJobType
-      : DEFAULT_PREFERENCES.defaultJobType,
+      : current.defaultJobType,
+    weeklyGoal:
+      Number.isFinite(parsedGoal) && parsedGoal >= 1 && parsedGoal <= 100
+        ? parsedGoal
+        : current.weeklyGoal,
+    enable3D:
+      typeof prefs?.enable3D === 'boolean' ? prefs.enable3D : current.enable3D,
   };
 
   if (typeof window !== 'undefined') {
     window.localStorage.setItem(WORKSPACE_PREFS_KEY, JSON.stringify(next));
+    applyMotionPreference(next.enable3D);
   }
   return next;
+};
+
+const APPLICATIONS_UPDATED_EVENT = 'jobtrack:applications-updated';
+
+export const emitApplicationsUpdated = () => {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(APPLICATIONS_UPDATED_EVENT));
+  }
+};
+
+export const subscribeApplicationsUpdated = (handler) => {
+  if (typeof window === 'undefined') return () => {};
+  window.addEventListener(APPLICATIONS_UPDATED_EVENT, handler);
+  return () => window.removeEventListener(APPLICATIONS_UPDATED_EVENT, handler);
 };

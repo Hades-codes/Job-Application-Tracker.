@@ -1,24 +1,16 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link, useOutletContext } from 'react-router-dom';
 import {
   AlertCircle,
   ArrowRight,
   Award,
   Briefcase,
   CalendarClock,
-  CheckCircle2,
   Clock,
   Plus,
   RefreshCw,
   XCircle,
 } from 'lucide-react';
-import {
-  Cell,
-  Pie,
-  PieChart,
-  ResponsiveContainer,
-  Tooltip,
-} from 'recharts';
 import { PageContainer } from '../components/layout';
 import {
   Badge,
@@ -30,12 +22,10 @@ import {
   CardTitle,
   EmptyState,
   LoadingSpinner,
-  Modal,
 } from '../components/ui';
-import { ApplicationForm, StatCard } from '../components/applications';
-import { useToast } from '../context/ToastContext.jsx';
+import { StatCard } from '../components/applications';
+import { useTheme } from '../context/ThemeContext.jsx';
 import {
-  createApplication,
   getApplications,
   getApplicationStats,
   getUpcomingInterviews,
@@ -46,33 +36,22 @@ import {
   formatDate,
   formatInterviewCountdown,
   getWorkspacePreferences,
+  subscribeApplicationsUpdated,
 } from '../utils/applicationConstants.js';
 
-function StatusChartTooltip({ active, payload }) {
-  if (!active || !payload || payload.length === 0) return null;
-  const entry = payload[0];
-  return (
-    <div className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs shadow-md">
-      <p className="font-semibold text-slate-900">{entry.name}</p>
-      <p className="mt-0.5 text-slate-600 tabular-nums">
-        Count: <span className="font-semibold text-slate-900">{entry.value}</span>
-      </p>
-    </div>
-  );
-}
+const RING_CIRCUMFERENCE = 2 * Math.PI * 48; // ~301.59
 
 export default function Dashboard() {
-  const { notifySuccess, notifyError } = useToast();
+  const outletContext = useOutletContext();
+  const { isDark } = useTheme();
+  const momentumCardRef = useRef(null);
 
   const [stats, setStats] = useState(null);
   const [recentApps, setRecentApps] = useState([]);
+  const [weeklySent, setWeeklySent] = useState(0);
   const [upcomingInterviews, setUpcomingInterviews] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-
-  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
-  const [formError, setFormError] = useState('');
 
   const loadDashboard = useCallback(async () => {
     setLoading(true);
@@ -80,11 +59,27 @@ export default function Dashboard() {
     try {
       const [statsRes, appsRes, interviewsRes] = await Promise.all([
         getApplicationStats(),
-        getApplications({ limit: 5, sort: '-appliedDate' }),
+        getApplications({ limit: 100, sort: '-appliedDate' }),
         getUpcomingInterviews(),
       ]);
+
+      const allFetched = appsRes.data || [];
+      setRecentApps(allFetched.slice(0, 5));
+
+      const now = new Date();
+      const sevenDaysAgoUtc = Date.UTC(
+        now.getUTCFullYear(),
+        now.getUTCMonth(),
+        now.getUTCDate() - 6
+      );
+      const sentLast7Days = allFetched.filter((app) => {
+        if (!app.appliedDate) return false;
+        const t = new Date(app.appliedDate).getTime();
+        return !Number.isNaN(t) && t >= sevenDaysAgoUtc;
+      }).length;
+
+      setWeeklySent(sentLast7Days);
       setStats(statsRes.data);
-      setRecentApps(appsRes.data || []);
       setUpcomingInterviews(interviewsRes.data || []);
     } catch (err) {
       setError(err.message);
@@ -95,37 +90,49 @@ export default function Dashboard() {
 
   useEffect(() => {
     loadDashboard();
+    return subscribeApplicationsUpdated(loadDashboard);
   }, [loadDashboard]);
 
-  const handleQuickAdd = async (payload) => {
-    setSubmitting(true);
-    setFormError('');
-    try {
-      await createApplication(payload);
-      notifySuccess(`Added ${payload.company} — ${payload.position}`);
-      setIsAddModalOpen(false);
-      await loadDashboard();
-    } catch (err) {
-      setFormError(err.message);
-      notifyError(err.message);
-    } finally {
-      setSubmitting(false);
+  const handleMomentumPointerMove = (event) => {
+    const card = momentumCardRef.current;
+    if (
+      !card ||
+      document.documentElement.classList.contains('no-3d') ||
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
+      return;
+    }
+    const rect = card.getBoundingClientRect();
+    const x = (event.clientX - rect.left) / rect.width - 0.5;
+    const y = (event.clientY - rect.top) / rect.height - 0.5;
+    card.style.transform = `rotateX(${(-y * 5).toFixed(2)}deg) rotateY(${(
+      x * 5
+    ).toFixed(2)}deg)`;
+  };
+
+  const handleMomentumPointerLeave = () => {
+    const card = momentumCardRef.current;
+    if (card) {
+      card.style.transform = 'rotateX(0deg) rotateY(0deg)';
     }
   };
 
-  const total = stats?.totalApplications ?? 0;
-  const byStatus = stats?.byStatus || {};
-  const chartData = APPLICATION_STATUSES.map((statusName) => ({
-    name: statusName,
-    value: byStatus[statusName] ?? 0,
-    fill: STATUS_COLORS[statusName] || '#64748b',
-  })).filter((d) => d.value > 0);
+  const openQuickAdd = () => {
+    outletContext?.onOpenQuickAdd?.();
+  };
 
-  const { displayName } = getWorkspacePreferences();
+  const { displayName, weeklyGoal } = getWorkspacePreferences();
   const dashboardTitle =
     displayName && displayName !== 'Job Seeker'
       ? `Welcome back, ${displayName}`
       : 'Welcome back';
+
+  const total = stats?.totalApplications ?? 0;
+  const byStatus = stats?.byStatus || {};
+
+  const momentumRatio = weeklyGoal > 0 ? Math.min(1, weeklySent / weeklyGoal) : 0;
+  const momentumPct = Math.round(momentumRatio * 100);
+  const ringOffset = RING_CIRCUMFERENCE * (1 - momentumRatio);
 
   return (
     <PageContainer
@@ -134,11 +141,10 @@ export default function Dashboard() {
       actions={
         <Button
           variant="primary"
+          size="md"
+          className="w-full sm:w-auto lg:hidden"
           title="Add a new job application"
-          onClick={() => {
-            setFormError('');
-            setIsAddModalOpen(true);
-          }}
+          onClick={openQuickAdd}
         >
           <Plus className="h-4 w-4" />
           Quick Add Application
@@ -156,11 +162,13 @@ export default function Dashboard() {
       {!loading && error && (
         <Card>
           <CardContent className="py-10 text-center">
-            <AlertCircle className="mx-auto h-8 w-8 text-rose-500" />
-            <h2 className="mt-3 text-base font-semibold text-slate-900">
+            <AlertCircle className="mx-auto h-8 w-8 text-[#BA1A1A] dark:text-[#FFB4AB]" />
+            <h2 className="font-display mt-3 text-base font-semibold text-[#1B1B24] dark:text-[#E4E1EE]">
               Failed to load dashboard data
             </h2>
-            <p className="mt-1 text-sm text-slate-500">{error}</p>
+            <p className="mt-1 text-sm text-[#464555] dark:text-[#C7C4D8]">
+              {error}
+            </p>
             <Button
               variant="secondary"
               className="mt-4"
@@ -174,15 +182,16 @@ export default function Dashboard() {
       )}
 
       {!loading && !error && (
-        <div className="space-y-6">
-          {/* KPI Stat Cards */}
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="space-y-6 lg:space-y-8">
+          {/* KPI Bento Row (2x2 on mobile, 5-column row on desktop) */}
+          <div className="grid grid-cols-2 items-stretch gap-3 sm:gap-4 lg:grid-cols-5">
             <StatCard
               label="Total Applications"
               value={total}
               sublabel="All recorded roles"
               icon={Briefcase}
               tone="indigo"
+              to="/applications"
             />
             <StatCard
               label="Applied"
@@ -190,6 +199,7 @@ export default function Dashboard() {
               sublabel="Awaiting response"
               icon={Clock}
               tone="blue"
+              to="/applications?status=Applied"
             />
             <StatCard
               label="Interviews"
@@ -197,6 +207,7 @@ export default function Dashboard() {
               sublabel={`${stats?.interviewAndOfferStats?.upcomingInterviewsCount ?? 0} upcoming`}
               icon={CalendarClock}
               tone="amber"
+              to="/applications?status=Interview"
             />
             <StatCard
               label="Offers Received"
@@ -204,161 +215,181 @@ export default function Dashboard() {
               sublabel={`${byStatus.Selected ?? 0} selected`}
               icon={Award}
               tone="emerald"
+              to="/applications?status=Offer%20Received"
             />
-            <StatCard
-              label="Rejected"
-              value={byStatus.Rejected ?? 0}
-              sublabel="Closed applications"
-              icon={XCircle}
-              tone="rose"
-            />
+            <div className="col-span-2 lg:col-span-1">
+              <StatCard
+                label="Rejected"
+                value={byStatus.Rejected ?? 0}
+                sublabel="Closed roles"
+                icon={XCircle}
+                tone="rose"
+                to="/applications?status=Rejected"
+              />
+            </div>
           </div>
 
-          {/* Status Distribution Chart + Upcoming Interviews */}
-          <div className="grid gap-6 lg:grid-cols-2">
-            <Card>
-              <CardHeader>
-                <div>
-                  <CardTitle>Application Status Distribution</CardTitle>
-                  <CardDescription>
-                    Live breakdown across all pipeline stages
-                  </CardDescription>
+          {/* 12-Column Split: 3D Search Momentum & Pipeline + Upcoming Interviews */}
+          <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-12">
+            {/* Left 7 Cols: 3D Momentum & Pipeline Breakdown */}
+            <section
+              className="momentum-3d-wrap lg:col-span-7"
+              aria-label="Weekly job search momentum and pipeline breakdown"
+            >
+              <div
+                ref={momentumCardRef}
+                onPointerMove={handleMomentumPointerMove}
+                onPointerLeave={handleMomentumPointerLeave}
+                className="momentum-3d-card flex h-full flex-col justify-between gap-6 rounded-2xl border border-[#C7C4D8]/65 bg-white p-5 shadow-xs dark:border-[#464555]/60 dark:bg-[#1F1F28] sm:p-6"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <h2 className="font-display text-xl font-semibold tracking-tight text-[#1B1B24] dark:text-[#E4E1EE]">
+                      Search Momentum &amp; Pipeline
+                    </h2>
+                    <p className="mt-0.5 text-sm text-[#464555] tabular-nums dark:text-[#C7C4D8]">
+                      {weeklySent} of {weeklyGoal} weekly target applications sent
+                    </p>
+                  </div>
+                  <Link
+                    to="/analytics"
+                    className="text-sm font-semibold text-[#3525CD] hover:underline dark:text-[#C3C0FF]"
+                  >
+                    Full Analytics
+                  </Link>
                 </div>
-                <Link
-                  to="/analytics"
-                  className="text-xs font-medium text-indigo-600 hover:text-indigo-700"
-                >
-                  Full Analytics
-                </Link>
-              </CardHeader>
-              <CardContent>
-                {total === 0 ? (
-                  <EmptyState
-                    icon={CheckCircle2}
-                    title="No applications recorded yet"
-                    description="Add your first job application to see a live status chart."
-                    action={
-                      <Button
-                        variant="primary"
-                        size="sm"
-                        onClick={() => setIsAddModalOpen(true)}
-                      >
-                        <Plus className="h-4 w-4" />
-                        Add Application
-                      </Button>
-                    }
-                  />
-                ) : (
-                  <div className="grid items-center gap-6 sm:grid-cols-2">
-                    <div className="h-52 w-full">
-                      <ResponsiveContainer width="100%" height="100%">
-                        <PieChart>
-                          <Pie
-                            data={chartData}
-                            dataKey="value"
-                            nameKey="name"
-                            cx="50%"
-                            cy="50%"
-                            innerRadius={48}
-                            outerRadius={78}
-                            paddingAngle={3}
-                          >
-                            {chartData.map((entry) => (
-                              <Cell key={entry.name} fill={entry.fill} />
-                            ))}
-                          </Pie>
-                          <Tooltip content={<StatusChartTooltip />} />
-                        </PieChart>
-                      </ResponsiveContainer>
-                    </div>
 
-                    <div className="space-y-2.5">
-                      {APPLICATION_STATUSES.map((statusName) => {
-                        const count = byStatus[statusName] ?? 0;
-                        const pct =
-                          total > 0 ? Math.round((count / total) * 100) : 0;
-                        return (
-                          <Link
-                            key={statusName}
-                            to={`/applications?status=${encodeURIComponent(statusName)}`}
-                            title={`Filter applications by ${statusName}`}
-                            className="flex items-center justify-between rounded-lg px-2 py-1.5 text-xs transition hover:bg-slate-50"
-                          >
-                            <span className="flex items-center gap-2 font-medium text-slate-700">
-                              <span
-                                className="h-2.5 w-2.5 rounded-sm shrink-0"
-                                style={{
-                                  backgroundColor:
-                                    STATUS_COLORS[statusName] || '#64748b',
-                                }}
-                              />
-                              {statusName}
-                            </span>
-                            <span className="font-mono text-slate-600 tabular-nums">
-                              {count} ({pct}%)
-                            </span>
-                          </Link>
-                        );
-                      })}
+                <div className="grid grid-cols-1 items-center gap-6 sm:grid-cols-12">
+                  <div className="momentum-3d-depth relative flex items-center justify-center rounded-2xl bg-[#F5F2FF] p-6 dark:bg-[#2A2933] sm:col-span-5">
+                    <svg
+                      className="h-36 w-36 -rotate-90"
+                      viewBox="0 0 120 120"
+                      aria-hidden="true"
+                    >
+                      <circle
+                        cx="60"
+                        cy="60"
+                        r="48"
+                        fill="none"
+                        stroke={isDark ? '#35343E' : '#E3E0F4'}
+                        strokeWidth="10"
+                      />
+                      <circle
+                        cx="60"
+                        cy="60"
+                        r="48"
+                        fill="none"
+                        stroke={isDark ? '#C3C0FF' : '#3525CD'}
+                        strokeWidth="10"
+                        strokeLinecap="round"
+                        strokeDasharray={RING_CIRCUMFERENCE}
+                        strokeDashoffset={ringOffset}
+                      />
+                    </svg>
+                    <div className="absolute flex flex-col items-center">
+                      <span className="font-display text-2xl font-bold text-[#3525CD] tabular-nums dark:text-[#C3C0FF]">
+                        {momentumPct}%
+                      </span>
+                      <span className="text-xs font-medium text-[#464555] dark:text-[#C7C4D8]">
+                        Weekly goal
+                      </span>
                     </div>
                   </div>
-                )}
-              </CardContent>
-            </Card>
 
-            <Card>
+                  <div className="flex flex-col gap-1.5 sm:col-span-7">
+                    {APPLICATION_STATUSES.map((statusName) => {
+                      const count = byStatus[statusName] ?? 0;
+                      const pct =
+                        total > 0 ? Math.round((count / total) * 100) : 0;
+                      return (
+                        <Link
+                          key={statusName}
+                          to={`/applications?status=${encodeURIComponent(statusName)}`}
+                          title={`Filter applications by ${statusName}`}
+                          className="flex items-center justify-between rounded-[10px] px-3 py-2 text-sm transition hover:bg-[#F5F2FF] dark:hover:bg-[#2A2933]"
+                        >
+                          <span className="flex items-center gap-2.5 font-medium text-[#1B1B24] dark:text-[#E4E1EE]">
+                            <span
+                              className="h-3 w-3 shrink-0 rounded-sm"
+                              style={{
+                                backgroundColor:
+                                  STATUS_COLORS[statusName] || '#464555',
+                              }}
+                            />
+                            {statusName}
+                          </span>
+                          <span className="font-mono text-xs font-medium text-[#464555] tabular-nums dark:text-[#C7C4D8]">
+                            {count} ({pct}%)
+                          </span>
+                        </Link>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            {/* Right 5 Cols: Upcoming Interviews */}
+            <Card className="flex h-full flex-col lg:col-span-5">
               <CardHeader>
                 <div>
                   <CardTitle>Upcoming Interviews</CardTitle>
                   <CardDescription>
-                    Sorted chronologically by interview date
+                    Chronological interview schedule
                   </CardDescription>
                 </div>
                 <Link
                   to="/kanban"
-                  className="text-xs font-medium text-indigo-600 hover:text-indigo-700"
+                  className="text-sm font-semibold text-[#3525CD] hover:underline dark:text-[#C3C0FF]"
                 >
                   Open Kanban
                 </Link>
               </CardHeader>
-              <CardContent>
+              <CardContent className="flex-1">
                 {upcomingInterviews.length === 0 ? (
                   <EmptyState
                     icon={CalendarClock}
-                    title="No upcoming interviews scheduled"
+                    title="No upcoming interviews"
                     description="Add an interview date to any application to track upcoming rounds here."
                   />
                 ) : (
-                  <ul className="divide-y divide-slate-100">
+                  <ul className="divide-y divide-[#C7C4D8]/40 dark:divide-[#464555]/50">
                     {upcomingInterviews.slice(0, 5).map((item) => {
                       const countdown = formatInterviewCountdown(
                         item.interviewDate
                       );
+                      const initial = (item.company || '?').charAt(0).toUpperCase();
+                      const isSoon =
+                        countdown === 'Today' || countdown === 'Tomorrow';
                       return (
                         <li key={item._id}>
                           <Link
                             to={`/applications/${item._id}`}
-                            className="flex items-center justify-between gap-4 rounded-lg px-2 py-3 transition hover:bg-slate-50"
+                            className="flex items-center justify-between gap-3 rounded-xl px-2 py-3 transition duration-150 hover:bg-[#F5F2FF] dark:hover:bg-[#2A2933]"
                           >
-                            <div className="min-w-0">
-                              <p className="truncate text-sm font-semibold text-slate-900">
-                                {item.company}
-                              </p>
-                              <p className="truncate text-xs text-slate-500">
-                                {item.position}
-                                {item.location ? ` · ${item.location}` : ''}
-                              </p>
-                            </div>
-                            <div className="text-right shrink-0">
-                              <p className="font-mono text-xs font-semibold text-amber-700 tabular-nums">
-                                {formatDate(item.interviewDate)}
-                              </p>
-                              {countdown && (
-                                <p className="text-[11px] text-slate-500">
-                                  {countdown}
+                            <div className="flex min-w-0 items-center gap-3">
+                              <div className="font-display flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E3E0F4] text-sm font-bold text-[#3525CD] dark:bg-[#4F46E5] dark:text-[#DAD7FF]">
+                                {initial}
+                              </div>
+                              <div className="min-w-0">
+                                <p className="truncate text-sm font-semibold text-[#1B1B24] dark:text-[#E4E1EE]">
+                                  {item.company}
                                 </p>
-                              )}
+                                <p className="truncate text-xs text-[#464555] dark:text-[#C7C4D8]">
+                                  {item.position}
+                                  {item.location ? ` · ${item.location}` : ''}
+                                </p>
+                              </div>
                             </div>
+                            <span
+                              className={`font-mono inline-flex shrink-0 items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold uppercase ${
+                                isSoon
+                                  ? 'bg-[#FEF3C7] text-[#B45309]'
+                                  : 'bg-[#F5F2FF] text-[#464555] dark:bg-[#2A2933] dark:text-[#C7C4D8]'
+                              }`}
+                            >
+                              {countdown || formatDate(item.interviewDate)}
+                            </span>
                           </Link>
                         </li>
                       );
@@ -370,12 +401,12 @@ export default function Dashboard() {
           </div>
 
           {/* Recent Applications */}
-          <Card>
+          <Card className="overflow-hidden">
             <CardHeader>
               <div>
                 <CardTitle>Recent Applications</CardTitle>
                 <CardDescription>
-                  Latest 5 applications ordered by applied date
+                  Latest 5 roles ordered by applied date
                 </CardDescription>
               </div>
               <Link to="/applications">
@@ -396,7 +427,7 @@ export default function Dashboard() {
                       <Button
                         variant="primary"
                         size="sm"
-                        onClick={() => setIsAddModalOpen(true)}
+                        onClick={openQuickAdd}
                       >
                         <Plus className="h-4 w-4" />
                         Add First Application
@@ -405,68 +436,78 @@ export default function Dashboard() {
                   />
                 </div>
               ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full min-w-[600px] border-collapse text-left text-sm">
-                    <thead>
-                      <tr className="border-b border-slate-200 bg-slate-50/80 text-xs font-semibold text-slate-500">
-                        <th className="px-5 py-3">Company</th>
-                        <th className="px-5 py-3">Position</th>
-                        <th className="px-5 py-3">Job Type</th>
-                        <th className="px-5 py-3">Applied Date</th>
-                        <th className="px-5 py-3">Status</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {recentApps.map((app) => (
-                        <tr
-                          key={app._id}
-                          className="transition hover:bg-slate-50/80"
+                <>
+                  {/* Mobile compact list */}
+                  <ul className="divide-y divide-[#C7C4D8]/40 dark:divide-[#464555]/50 sm:hidden">
+                    {recentApps.map((app) => (
+                      <li key={app._id}>
+                        <Link
+                          to={`/applications/${app._id}`}
+                          className="flex items-center justify-between gap-3 px-5 py-3.5 transition hover:bg-[#F5F2FF] dark:hover:bg-[#2A2933]"
                         >
-                          <td className="px-5 py-3.5 font-medium text-slate-900">
-                            <Link
-                              to={`/applications/${app._id}`}
-                              className="hover:text-indigo-600 hover:underline"
-                            >
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-semibold text-[#1B1B24] dark:text-[#E4E1EE]">
                               {app.company}
-                            </Link>
-                          </td>
-                          <td className="px-5 py-3.5 text-slate-700">
-                            {app.position}
-                          </td>
-                          <td className="px-5 py-3.5 text-slate-600">
-                            {app.jobType}
-                          </td>
-                          <td className="px-5 py-3.5 text-slate-500 tabular-nums">
-                            {formatDate(app.appliedDate)}
-                          </td>
-                          <td className="px-5 py-3.5">
-                            <Badge variant={app.status}>{app.status}</Badge>
-                          </td>
+                            </p>
+                            <p className="truncate text-xs text-[#464555] dark:text-[#C7C4D8]">
+                              {app.position} · {app.jobType}
+                            </p>
+                          </div>
+                          <Badge variant={app.status}>{app.status}</Badge>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+
+                  {/* Desktop table */}
+                  <div className="hidden overflow-x-auto sm:block">
+                    <table className="w-full min-w-[600px] border-collapse text-left text-sm">
+                      <thead>
+                        <tr className="border-b border-[#C7C4D8]/50 bg-[#F5F2FF]/80 text-xs font-semibold text-[#464555] dark:border-[#464555]/60 dark:bg-[#2A2933] dark:text-[#C7C4D8]">
+                          <th className="px-6 py-3">Company</th>
+                          <th className="px-6 py-3">Position</th>
+                          <th className="px-6 py-3">Job Type</th>
+                          <th className="px-6 py-3">Applied Date</th>
+                          <th className="px-6 py-3">Status</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                      </thead>
+                      <tbody className="divide-y divide-[#C7C4D8]/35 dark:divide-[#464555]/50">
+                        {recentApps.map((app) => (
+                          <tr
+                            key={app._id}
+                            className="transition hover:bg-[#F5F2FF]/70 dark:hover:bg-[#2A2933]/60"
+                          >
+                            <td className="px-6 py-4 font-semibold text-[#1B1B24] dark:text-[#E4E1EE]">
+                              <Link
+                                to={`/applications/${app._id}`}
+                                className="hover:text-[#3525CD] hover:underline dark:hover:text-[#C3C0FF]"
+                              >
+                                {app.company}
+                              </Link>
+                            </td>
+                            <td className="px-6 py-4 text-[#464555] dark:text-[#C7C4D8]">
+                              {app.position}
+                            </td>
+                            <td className="px-6 py-4 text-[#464555] dark:text-[#C7C4D8]">
+                              {app.jobType}
+                            </td>
+                            <td className="font-mono px-6 py-4 text-xs uppercase text-[#464555] tabular-nums dark:text-[#C7C4D8]">
+                              {formatDate(app.appliedDate)}
+                            </td>
+                            <td className="px-6 py-4">
+                              <Badge variant={app.status}>{app.status}</Badge>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
               )}
             </CardContent>
           </Card>
         </div>
       )}
-
-      <Modal
-        isOpen={isAddModalOpen}
-        onClose={() => !submitting && setIsAddModalOpen(false)}
-        title="Add Job Application"
-        description="Save a new application directly to your MongoDB database."
-        size="lg"
-      >
-        <ApplicationForm
-          onSubmit={handleQuickAdd}
-          onCancel={() => setIsAddModalOpen(false)}
-          isSubmitting={submitting}
-          serverError={formError}
-        />
-      </Modal>
     </PageContainer>
   );
 }

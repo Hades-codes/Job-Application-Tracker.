@@ -42,15 +42,18 @@ Job seekers and students applying across dozens of companies often rely on scatt
 - **Interactive Kanban Board**
   - Five pipeline columns (`Applied`, `Interview`, `Selected`, `Rejected`, `Offer Received`).
   - Drag-and-drop cards or stage dropdown selector with instant MongoDB persistence.
-- **Analytics Dashboard (Recharts)**
-  - Real-time visualizations aggregated directly from MongoDB:
-    - Applications by Status (Donut Chart)
-    - Applications by Job Type (Bar Chart)
-    - Monthly Application Activity (Area Chart)
-    - Application Conversion Overview & Interview/Offer KPIs
+- **Smart Application Insights & Analytics Dashboard (Recharts)**
+  - Real-time MongoDB aggregation analytics with interactive date-range filters (`Last 7 Days`, `Last 30 Days`, `Last 90 Days`, `Last 6 Months`, `All Time`, and validated `Custom` start/end dates):
+    - Key Metrics Summary: Total Applications, Application-to-Interview Rate, Interview-to-Offer Rate, and Average Response Time (`N/A` when unrecorded).
+    - **Data-Backed Insights Panel:** Rule-based summaries covering monthly momentum, conversion bottlenecks, strongest job source, and response latency.
+    - **3D Conversion Funnel:** Applied -> Reached Interview -> Positive Outcome (`Selected` + `Offer Received`).
+    - **Weekly Application Trends** (Line Chart across zero-filled UTC Monday-start weeks).
+    - **Monthly Performance Comparison** (Grouped Bar Chart for Submitted / Interviews / Offers with Month-over-Month percentage cards).
+    - **Status Distribution** (Donut Chart + exact count and percentage breakdown).
+    - **Job Source Performance** (Grouped Bar Chart + conversion rate table across `LinkedIn`, `Indeed`, `Company Website`, `Referral`, `Naukri`, `Other`, and `Unknown`).
 - **Workspace Settings & Validation**
-  - Client-side + server-side validation for required fields, valid enums, HTTP/HTTPS URLs, email formats, dates, and max field lengths.
-  - Local workspace preferences (`Display Name` and `Default Job Type`) persisted in `localStorage`.
+  - Client-side + server-side validation for required fields, valid enums, HTTP/HTTPS URLs, email formats, chronological `responseDate >= appliedDate`, and max field lengths.
+  - Local workspace preferences (`Display Name`, `Default Job Type`, and theme mode) persisted in `localStorage`.
 
 ---
 
@@ -68,21 +71,22 @@ Job seekers and students applying across dozens of companies often rely on scatt
 - **Node.js** + **Express.js**
 - **MongoDB Atlas** + **Mongoose**
 - **CORS** + **dotenv**
-- **Node.js built-in test runner (`node:test`)** for API integration tests
+- **Node.js built-in test runner (`node:test`)** for API integration & analytics tests
 
 ---
 
 ## Architecture
 
-JobTrack follows a decoupled client–server MVC architecture:
+JobTrack follows a decoupled client–server MVC + service architecture:
 
 ```text
 React SPA (client/)
    │  Axios HTTP/JSON (/api/*)
    ▼
 Express REST API (server/)
-   ├── routes/        -> Endpoint routing (/api/health, /api/applications/*)
-   ├── controllers/   -> Request parsing, MongoDB queries, aggregations
+   ├── routes/        -> Endpoint routing (/api/health, /api/applications/*, /api/analytics/*)
+   ├── controllers/   -> Request validation, response formatting
+   ├── services/      -> analyticsService.js (MongoDB $facet pipelines & time-series zero-filling)
    ├── utils/         -> Input validation, ObjectId checks, async error wrappers
    ├── middleware/    -> 404 handler & centralized JSON error formatter
    └── models/        -> Mongoose schema, validators, and indexes
@@ -105,10 +109,10 @@ MongoDB Atlas (jobtrack database)
 │   │   │   ├── applications/       # ApplicationForm, ApplicationTable, ConfirmDialog, StatCard
 │   │   │   ├── layout/             # MainLayout, Navbar, PageContainer, Sidebar
 │   │   │   └── ui/                 # Badge, Button, Card, EmptyState, Input, LoadingSpinner, Modal, Select, Textarea
-│   │   ├── context/                # ToastContext (global notifications)
+│   │   ├── context/                # ToastContext (global notifications), ThemeContext
 │   │   ├── pages/                  # Dashboard, Applications, ApplicationDetails, Kanban, Analytics, Settings, NotFound
 │   │   ├── services/               # api.js (Axios instance), applicationService.js
-│   │   ├── utils/                  # Shared constants, validation, UTC date formatting, local preferences
+│   │   ├── utils/                  # Shared constants, validation, UTC date formatting, insightsGenerator, local preferences
 │   │   ├── App.jsx
 │   │   ├── index.css
 │   │   └── main.jsx
@@ -119,11 +123,12 @@ MongoDB Atlas (jobtrack database)
 │   └── vite.config.js
 ├── server/                         # Express + Mongoose backend
 │   ├── config/db.js                # MongoDB Atlas connection + URI validation
-│   ├── controllers/                # applicationController.js (CRUD, stats, upcoming interviews)
+│   ├── controllers/                # applicationController.js, analyticsController.js
 │   ├── middleware/                 # errorMiddleware.js, notFoundMiddleware.js
 │   ├── models/                     # Application.js schema
-│   ├── routes/                     # healthRoutes.js, applicationRoutes.js
-│   ├── tests/                      # applications.test.js (Node test runner integration suite)
+│   ├── routes/                     # healthRoutes.js, applicationRoutes.js, analyticsRoutes.js
+│   ├── services/                   # analyticsService.js (MongoDB aggregation engine)
+│   ├── tests/                      # applications.test.js, analytics.test.js (Node test runner suites)
 │   ├── utils/                      # apiError.js, applicationValidation.js, asyncHandler.js
 │   ├── .env.example
 │   ├── package.json
@@ -138,7 +143,7 @@ MongoDB Atlas (jobtrack database)
 
 ## Database Model (`Application`)
 
-Defined in `server/models/Application.js` with `timestamps: true` and indexes on `{ status: 1, appliedDate: -1 }`, `{ jobType: 1 }`, `{ interviewDate: 1 }`, and `{ company: 1, position: 1 }`:
+Defined in `server/models/Application.js` with `timestamps: true` and indexes on `{ status: 1, appliedDate: -1 }`, `{ appliedDate: -1 }`, `{ jobType: 1 }`, `{ interviewDate: 1 }`, `{ source: 1, status: 1 }`, sparse `{ responseDate: 1 }`, and `{ company: 1, position: 1 }`:
 
 | Field | Type | Required | Constraints / Default |
 | :--- | :--- | :--- | :--- |
@@ -147,7 +152,9 @@ Defined in `server/models/Application.js` with `timestamps: true` and indexes on
 | `location` | String | No | Trimmed, max 120 chars, default `""` |
 | `jobType` | String (Enum) | No | `Internship`, `Full-time`, `Part-time`, `Contract` (default `Full-time`) |
 | `status` | String (Enum) | Yes | `Applied`, `Interview`, `Selected`, `Rejected`, `Offer Received` (default `Applied`) |
+| `source` | String (Enum) | No | `LinkedIn`, `Indeed`, `Company Website`, `Referral`, `Naukri`, `Other`, or `""` (grouped as `Unknown` in analytics) |
 | `appliedDate` | Date | No | Default `Date.now` |
+| `responseDate` | Date | No | Optional (`null` by default); validated `>= appliedDate` (UTC calendar day) |
 | `jobUrl` | String | No | Valid `http://` or `https://` URL when provided |
 | `recruiterName` | String | No | Trimmed, max 100 chars, default `""` |
 | `recruiterEmail` | String | No | Lowercase valid email format when provided |
@@ -157,6 +164,8 @@ Defined in `server/models/Application.js` with `timestamps: true` and indexes on
 ---
 
 ## API Endpoints
+
+### Core Application Endpoints
 
 | Method | Endpoint | Description |
 | :--- | :--- | :--- |
@@ -169,6 +178,20 @@ Defined in `server/models/Application.js` with `timestamps: true` and indexes on
 | `PUT` | `/api/applications/:id` | Update an existing application with payload validation |
 | `DELETE` | `/api/applications/:id` | Delete an application by ID |
 
+### Smart Analytics Endpoints
+
+All `/api/analytics/*` endpoints support optional query filters:
+- `range`: `7d` | `30d` | `90d` | `6m` | `all` (default) | `custom`
+- `startDate` & `endDate` (`YYYY-MM-DD` / ISO date, used with `range=custom` or directly)
+
+| Method | Endpoint | Description |
+| :--- | :--- | :--- |
+| `GET` | `/api/analytics/overview` | Single-pass `$facet` overview returning KPIs, conversion rates, response time stats, funnel counts, status distribution, job-type breakdown, weekly trends, monthly performance, and source performance |
+| `GET` | `/api/analytics/weekly-trends` | Zero-filled UTC Monday-start weekly counts (`submitted`, `interviews`, `offers`) |
+| `GET` | `/api/analytics/monthly-performance` | Zero-filled monthly comparison with Month-over-Month (`submittedChangePct`, `interviewsChangePct`, `offersChangePct`) deltas |
+| `GET` | `/api/analytics/status-distribution` | Application counts and percentages across all five pipeline stages |
+| `GET` | `/api/analytics/source-performance` | Per-source volume, interview rate, offer rate, and `strongestSource` highlight |
+
 ### Example Request (`POST /api/applications`)
 
 ```json
@@ -177,8 +200,10 @@ Defined in `server/models/Application.js` with `timestamps: true` and indexes on
   "position": "Software Developer Intern",
   "location": "Remote",
   "jobType": "Internship",
+  "source": "Company Website",
   "status": "Interview",
   "appliedDate": "2026-12-10",
+  "responseDate": "2026-12-13",
   "interviewDate": "2026-12-22",
   "jobUrl": "https://example.com/careers/intern",
   "recruiterName": "Hiring Team",
@@ -186,6 +211,48 @@ Defined in `server/models/Application.js` with `timestamps: true` and indexes on
   "notes": "Technical assessment follow-up"
 }
 ```
+
+### Example Response (`GET /api/analytics/overview?range=90d`)
+
+```json
+{
+  "success": true,
+  "data": {
+    "filters": { "range": "90d", "startDate": "2026-09-19", "endDate": "2026-12-17" },
+    "totalApplications": 24,
+    "reachedInterviewCount": 8,
+    "selectedCount": 2,
+    "offerCount": 2,
+    "rejectedCount": 9,
+    "positiveOutcomes": 4,
+    "applicationToInterviewRate": 33.3,
+    "interviewToOfferRate": 25.0,
+    "offerRate": 8.3,
+    "averageResponseTimeDays": 5.4,
+    "responseTimeSampleSize": 10,
+    "strongestSource": {
+      "source": "Referral",
+      "applications": 4,
+      "interviews": 3,
+      "offers": 1,
+      "interviewRate": 75.0,
+      "offerRate": 25.0,
+      "meetsMinSample": true,
+      "minSampleThreshold": 3
+    }
+  }
+}
+```
+
+---
+
+## Analytics Business Logic & Assumptions
+
+- **Interview Stage Counting (No Double Counting):** Each application counts at most once toward `reachedInterviewCount` if its current `status` is `'Interview'`, `'Selected'`, or `'Offer Received'`, **or** if `interviewDate` is set. Applications progressing directly from interview to `Offer Received` or `Rejected` (with `interviewDate`) are never counted twice.
+- **Interview-to-Offer Rate:** Computed as `(offerCount / reachedInterviewCount) * 100`. When `reachedInterviewCount === 0`, the API returns `null` (rendered as `N/A`) rather than `0%` so missing interviews are never confused with zero offer success.
+- **Response Time Integrity:** `averageResponseTimeDays` averages UTC calendar-day differences (`$dateTrunc` UTC day diff) strictly over records where both `appliedDate` and `responseDate` exist and `responseDate >= appliedDate`. When no records carry `responseDate`, the API returns `null` (`responseTimeSampleSize: 0`) and never backfills or estimates durations.
+- **Job Source & Minimum Sample Threshold:** Existing records without `source` remain valid and group under `'Unknown'`. Highlighting `strongestSource` prioritizes named sources with at least `3` applications (`meetsMinSample: true`), falling back to smaller named samples with a disclosed sample-size note when needed.
+- **Zero-Filled Timelines & MoM Calculations:** Weekly trends group by UTC Monday-start weeks and Monthly Performance fills skipped months in the selected span with `0`. Month-over-month percentage change returns `null` whenever the immediately preceding month had `0` activity (avoiding divide-by-zero distortion).
 
 ---
 
@@ -246,7 +313,7 @@ Open `http://localhost:5173` in your browser.
 
 ### 5. Run Backend Automated Integration Tests
 
-Requires a reachable `MONGO_URI` in `server/.env` (or `.env`). Test records are created with temporary markers and deleted automatically in teardown:
+Requires a reachable `MONGO_URI` in `server/.env` (or `.env`). Both `server/tests/applications.test.js` and `server/tests/analytics.test.js` create temporary isolated records and remove them automatically in teardown:
 
 ```bash
 cd server
@@ -285,13 +352,13 @@ npm test
 - `Dashboard View`: `[Add docs/screenshots/dashboard.png]`
 - `Applications Management`: `[Add docs/screenshots/applications.png]`
 - `Kanban Pipeline Board`: `[Add docs/screenshots/kanban.png]`
-- `Analytics Charts`: `[Add docs/screenshots/analytics.png]`
+- `Smart Application Insights & Analytics`: `[Add docs/screenshots/analytics-insights.png]`
 
 ---
 
 ## Known Limitations
 
-- **Single-Workspace Mode (No Authentication):** JobTrack does not include user accounts or multi-tenant login; all records live in one workspace collection, and UI preferences (`displayName`, `defaultJobType`) are stored per browser via `localStorage`.
-- **Client-Side Pagination on Kanban:** The Kanban board fetches all pages (`limit=100` per request) into memory, which works well for personal job searches (hundreds of records) rather than enterprise datasets of tens of thousands of rows.
-- **No Automated Headless Browser E2E Suite:** Backend API integration tests run automatically against MongoDB via `node:test`, while UI interactions are verified manually in the browser.
+- **Single-Workspace Mode (No Authentication):** JobTrack does not include user accounts or multi-tenant login; all records live in one workspace collection, and UI preferences (`displayName`, `defaultJobType`, theme) are stored per browser via `localStorage`.
+- **Historical Status Transitions Not Event-Sourced:** `Application` stores the current `status` snapshot rather than an immutable stage-transition log; applications rejected directly after an interview only count toward interviews when `interviewDate` is populated.
+- **No Automated Headless Browser E2E Suite:** Backend API integration and analytics aggregation suites run automatically against MongoDB via `node:test`, while UI visualizations and responsive layouts are verified manually in the browser.
 - **Bundle Size:** Recharts and React bundle together without route-level `React.lazy` code-splitting (~1 MB unsplit minified JS chunk).

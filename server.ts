@@ -7,6 +7,7 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import healthRoutes from './server/routes/healthRoutes.js';
 import applicationRoutes from './server/routes/applicationRoutes.js';
+import analyticsRoutes from './server/routes/analyticsRoutes.js';
 import connectDB from './server/config/db.js';
 import { notFound } from './server/middleware/notFoundMiddleware.js';
 import { errorHandler } from './server/middleware/errorMiddleware.js';
@@ -42,6 +43,7 @@ async function startPreviewServer() {
   // Mount JobTrack backend API routes
   app.use('/api/health', healthRoutes);
   app.use('/api/applications', applicationRoutes);
+  app.use('/api/analytics', analyticsRoutes);
   app.use('/api', notFound);
 
   const clientRoot = path.resolve(__dirname, 'client');

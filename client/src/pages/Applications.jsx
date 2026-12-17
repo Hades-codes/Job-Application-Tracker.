@@ -31,12 +31,14 @@ import {
   createApplication,
   deleteApplication,
   getApplications,
+  getApplicationStats,
   updateApplication,
 } from '../services/applicationService.js';
 import {
   APPLICATION_STATUSES,
   JOB_TYPES,
   SORT_OPTIONS,
+  subscribeApplicationsUpdated,
 } from '../utils/applicationConstants.js';
 
 const STATUS_FILTER_OPTIONS = [
@@ -58,14 +60,16 @@ export default function Applications() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { notifySuccess, notifyError } = useToast();
 
-  const [searchInput, setSearchInput] = useState('');
-  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const initialUrlSearch = searchParams.get('search') || '';
+  const [searchInput, setSearchInput] = useState(initialUrlSearch);
+  const [debouncedSearch, setDebouncedSearch] = useState(initialUrlSearch.trim());
   const [status, setStatus] = useState(() => getValidUrlStatus(searchParams));
   const [jobType, setJobType] = useState('All');
   const [sort, setSort] = useState('-appliedDate');
   const [page, setPage] = useState(1);
 
   const [applications, setApplications] = useState([]);
+  const [statusCounts, setStatusCounts] = useState({ total: 0, byStatus: {} });
   const [pagination, setPagination] = useState({
     total: 0,
     totalPages: 1,
@@ -82,13 +86,22 @@ export default function Applications() {
   const [deletingApp, setDeletingApp] = useState(null);
   const [deleting, setDeleting] = useState(false);
 
-  // Keep status filter synchronized when navigating via sidebar/links/back button
+  // Keep status & search filters synchronized when navigating via sidebar, top Cmd+K search, or back button
   useEffect(() => {
     const nextStatus = getValidUrlStatus(searchParams);
     setStatus((prev) => {
       if (prev === nextStatus) return prev;
       setPage(1);
       return nextStatus;
+    });
+
+    const nextSearch = searchParams.get('search') || '';
+    setSearchInput((prev) => (prev === nextSearch ? prev : nextSearch));
+    setDebouncedSearch((prev) => {
+      const trimmed = nextSearch.trim();
+      if (prev === trimmed) return prev;
+      setPage(1);
+      return trimmed;
     });
   }, [searchParams]);
 
@@ -116,13 +129,22 @@ export default function Applications() {
         ...(status !== 'All' && { status }),
         ...(jobType !== 'All' && { jobType }),
       };
-      const res = await getApplications(params);
+      const [res, statsRes] = await Promise.all([
+        getApplications(params),
+        getApplicationStats().catch(() => null),
+      ]);
       setApplications(res.data || []);
       setPagination({
         total: res.total ?? 0,
         totalPages: res.totalPages ?? 1,
         limit: res.limit ?? 10,
       });
+      if (statsRes?.data) {
+        setStatusCounts({
+          total: statsRes.data.totalApplications ?? 0,
+          byStatus: statsRes.data.byStatus || {},
+        });
+      }
     } catch (err) {
       setError(err.message);
     } finally {
@@ -132,6 +154,7 @@ export default function Applications() {
 
   useEffect(() => {
     fetchApplications();
+    return subscribeApplicationsUpdated(fetchApplications);
   }, [fetchApplications]);
 
   const hasActiveFilters =
@@ -147,7 +170,7 @@ export default function Applications() {
     setJobType('All');
     setSort('-appliedDate');
     setPage(1);
-    if (searchParams.has('status')) {
+    if (searchParams.has('status') || searchParams.has('search')) {
       setSearchParams({});
     }
   };
@@ -207,15 +230,72 @@ export default function Applications() {
     }
   };
 
+  const handleStatusPillSelect = (nextStatus) => {
+    setStatus(nextStatus);
+    setPage(1);
+    const nextParams = new URLSearchParams(searchParams);
+    if (nextStatus === 'All') {
+      nextParams.delete('status');
+    } else {
+      nextParams.set('status', nextStatus);
+    }
+    setSearchParams(nextParams);
+  };
+
+  const quickStatusTabs = [
+    { value: 'All', label: 'All', count: statusCounts.total },
+    {
+      value: 'Applied',
+      label: 'Applied',
+      count: statusCounts.byStatus?.Applied ?? 0,
+    },
+    {
+      value: 'Interview',
+      label: 'Interview',
+      count: statusCounts.byStatus?.Interview ?? 0,
+    },
+    {
+      value: 'Selected',
+      label: 'Selected',
+      count: statusCounts.byStatus?.Selected ?? 0,
+    },
+    {
+      value: 'Offer Received',
+      label: 'Offer',
+      count: statusCounts.byStatus?.['Offer Received'] ?? 0,
+    },
+  ];
+
   return (
     <PageContainer
       title="Applications"
-      description="Search, filter, sort, and manage all of your job applications."
+      description="Filter, sort, and inspect every role in your job search pipeline."
       actions={
-        <Button variant="primary" onClick={handleOpenCreate}>
-          <Plus className="h-4 w-4" />
-          Add Application
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {quickStatusTabs.map((tab) => {
+              const active = status === tab.value;
+              return (
+                <button
+                  key={tab.value}
+                  type="button"
+                  onClick={() => handleStatusPillSelect(tab.value)}
+                  className={`rounded-full px-3 py-1.5 text-xs font-semibold whitespace-nowrap tabular-nums transition-colors duration-120 ${
+                    active
+                      ? 'bg-[#3525CD] text-white shadow-xs dark:bg-[#C3C0FF] dark:text-[#1D00A5]'
+                      : 'border border-[#C7C4D8]/60 bg-[#F0ECF9] text-[#464555] hover:bg-[#EAE6F4] dark:border-[#464555]/60 dark:bg-[#1F1F28] dark:text-[#C7C4D8] dark:hover:bg-[#2A2933]'
+                  }`}
+                >
+                  {tab.label} ({tab.count})
+                </button>
+              );
+            })}
+          </div>
+          <Button variant="primary" onClick={handleOpenCreate}>
+            <Plus className="h-4 w-4" />
+            Add Application
+          </Button>
+        </div>
       }
     >
       <div className="space-y-6">
@@ -266,8 +346,8 @@ export default function Applications() {
             </div>
 
             {hasActiveFilters && (
-              <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3">
-                <p className="text-xs text-slate-500 tabular-nums">
+              <div className="mt-4 flex items-center justify-between border-t border-[#C7C4D8]/40 pt-3 dark:border-[#464555]/50">
+                <p className="text-xs text-[#464555] tabular-nums dark:text-[#C7C4D8]">
                   Showing {pagination.total} matching application
                   {pagination.total === 1 ? '' : 's'}
                 </p>
@@ -295,11 +375,11 @@ export default function Applications() {
 
             {!loading && error && (
               <div className="p-10 text-center">
-                <AlertCircle className="mx-auto h-8 w-8 text-rose-500" />
-                <h2 className="mt-3 text-base font-semibold text-slate-900">
+                <AlertCircle className="mx-auto h-8 w-8 text-[#BA1A1A] dark:text-[#FFB4AB]" />
+                <h2 className="font-display mt-3 text-base font-semibold text-[#1B1B24] dark:text-[#E4E1EE]">
                   Failed to load applications
                 </h2>
-                <p className="mt-1 text-sm text-slate-500">{error}</p>
+                <p className="mt-1 text-sm text-[#464555] dark:text-[#C7C4D8]">{error}</p>
                 <Button
                   variant="secondary"
                   className="mt-4"
@@ -349,7 +429,7 @@ export default function Applications() {
                   onDelete={(app) => setDeletingApp(app)}
                 />
 
-                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-4 py-3.5 text-xs text-slate-600">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#C7C4D8]/50 px-4 py-3.5 text-xs text-[#464555] dark:border-[#464555]/50 dark:text-[#C7C4D8]">
                   <span className="tabular-nums">
                     Page {page} of {pagination.totalPages} &middot;{' '}
                     {pagination.total} total application

@@ -10,6 +10,15 @@ export const APPLICATION_STATUSES = [
   'Offer Received',
 ];
 
+export const JOB_SOURCES = [
+  'LinkedIn',
+  'Indeed',
+  'Company Website',
+  'Referral',
+  'Naukri',
+  'Other',
+];
+
 const isValidHttpUrl = (value) => {
   if (!value) return true;
   try {
@@ -53,6 +62,15 @@ const applicationSchema = new mongoose.Schema(
       },
       default: 'Full-time',
     },
+    source: {
+      type: String,
+      enum: {
+        values: [...JOB_SOURCES, ''],
+        message: `Source must be one of: ${JOB_SOURCES.join(', ')}`,
+      },
+      trim: true,
+      default: '',
+    },
     status: {
       type: String,
       required: [true, 'Application status is required'],
@@ -65,6 +83,10 @@ const applicationSchema = new mongoose.Schema(
     appliedDate: {
       type: Date,
       default: Date.now,
+    },
+    responseDate: {
+      type: Date,
+      default: null,
     },
     jobUrl: {
       type: String,
@@ -107,10 +129,13 @@ const applicationSchema = new mongoose.Schema(
   }
 );
 
-// Indexes for search, filtering, and sorting
+// Indexes for search, filtering, sorting, and analytics aggregations
+applicationSchema.index({ appliedDate: -1 });
 applicationSchema.index({ status: 1, appliedDate: -1 });
 applicationSchema.index({ jobType: 1 });
+applicationSchema.index({ source: 1, status: 1 });
 applicationSchema.index({ interviewDate: 1 });
+applicationSchema.index({ responseDate: 1 }, { sparse: true });
 applicationSchema.index({ company: 1, position: 1 });
 
 const Application = mongoose.model('Application', applicationSchema);

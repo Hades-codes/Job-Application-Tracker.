@@ -2,12 +2,15 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlertCircle,
-  CalendarClock,
+  Award,
+  Calendar,
+  CheckCircle2,
+  Clock,
   Kanban as KanbanIcon,
   Loader2,
-  MapPin,
   Plus,
   RefreshCw,
+  XCircle,
 } from 'lucide-react';
 import { PageContainer } from '../components/layout';
 import {
@@ -15,7 +18,6 @@ import {
   Button,
   Card,
   CardContent,
-  CardHeader,
   EmptyState,
   LoadingSpinner,
   Modal,
@@ -30,9 +32,62 @@ import {
 } from '../services/applicationService.js';
 import {
   APPLICATION_STATUSES,
-  formatDate,
   formatInterviewCountdown,
+  subscribeApplicationsUpdated,
 } from '../utils/applicationConstants.js';
+
+const COLUMN_META = {
+  Applied: {
+    label: 'Applied',
+    badgeLabel: 'Applied',
+    icon: Clock,
+    iconBox: 'bg-[#E0F2FE] text-[#0369A1]',
+    avatarBox: 'bg-[#E0F2FE] text-[#0369A1]',
+  },
+  Interview: {
+    label: 'Interview',
+    badgeLabel: 'Interview',
+    icon: Calendar,
+    iconBox: 'bg-[#FEF3C7] text-[#B45309]',
+    avatarBox:
+      'bg-[#E3E0F4] text-[#3525CD] dark:bg-[#4F46E5] dark:text-[#DAD7FF]',
+  },
+  Selected: {
+    label: 'Selected',
+    badgeLabel: 'Selected',
+    icon: CheckCircle2,
+    iconBox:
+      'bg-[#E3E0F4] text-[#3525CD] dark:bg-[#4F46E5] dark:text-[#DAD7FF]',
+    avatarBox: 'bg-[#DCFCE7] text-[#15803D]',
+  },
+  'Offer Received': {
+    label: 'Offer',
+    badgeLabel: 'Offer',
+    icon: Award,
+    iconBox: 'bg-[#DCFCE7] text-[#15803D]',
+    avatarBox: 'bg-[#DCFCE7] text-[#15803D]',
+  },
+  Rejected: {
+    label: 'Rejected',
+    badgeLabel: 'Rejected',
+    icon: XCircle,
+    iconBox: 'bg-[#FFDAD6] text-[#93000A]',
+    avatarBox: 'bg-[#FFDAD6] text-[#93000A]',
+  },
+};
+
+const formatMonoDate = (dateValue) => {
+  if (!dateValue) return 'NO DATE';
+  const d = new Date(dateValue);
+  if (Number.isNaN(d.getTime())) return 'NO DATE';
+  return d
+    .toLocaleDateString('en-US', {
+      month: 'short',
+      day: '2-digit',
+      timeZone: 'UTC',
+    })
+    .toUpperCase();
+};
 
 export default function Kanban() {
   const { notifySuccess, notifyError } = useToast();
@@ -83,6 +138,7 @@ export default function Kanban() {
 
   useEffect(() => {
     loadApplications();
+    return subscribeApplicationsUpdated(loadApplications);
   }, [loadApplications]);
 
   const handleStatusChange = async (appId, newStatus) => {
@@ -127,12 +183,21 @@ export default function Kanban() {
     }
   };
 
+  const activeCount = applications.filter(
+    (app) => app.status !== 'Rejected'
+  ).length;
+
   return (
     <PageContainer
       title="Kanban Board"
-      description="Drag cards or use the stage selector to update application statuses in MongoDB."
+      description="Drag cards across stages or use the stage selector to advance a role."
       actions={
-        <>
+        <div className="flex flex-wrap items-center gap-3">
+          {!loading && !error && (
+            <span className="font-mono text-xs font-medium text-[#464555] tabular-nums dark:text-[#C7C4D8]">
+              {activeCount} ACTIVE {activeCount === 1 ? 'ROLE' : 'ROLES'}
+            </span>
+          )}
           <Button
             variant="secondary"
             size="sm"
@@ -155,7 +220,7 @@ export default function Kanban() {
             <Plus className="h-4 w-4" />
             Add Application
           </Button>
-        </>
+        </div>
       }
     >
       {loading && (
@@ -169,11 +234,13 @@ export default function Kanban() {
       {!loading && error && (
         <Card>
           <CardContent className="py-10 text-center">
-            <AlertCircle className="mx-auto h-8 w-8 text-rose-500" />
-            <h2 className="mt-3 text-base font-semibold text-slate-900">
+            <AlertCircle className="mx-auto h-8 w-8 text-[#BA1A1A] dark:text-[#FFB4AB]" />
+            <h2 className="font-display mt-3 text-base font-semibold text-[#1B1B24] dark:text-[#E4E1EE]">
               Failed to load Kanban board
             </h2>
-            <p className="mt-1 text-sm text-slate-500">{error}</p>
+            <p className="mt-1 text-sm text-[#464555] dark:text-[#C7C4D8]">
+              {error}
+            </p>
             <Button
               variant="secondary"
               className="mt-4"
@@ -187,15 +254,20 @@ export default function Kanban() {
       )}
 
       {!loading && !error && (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
+        <section
+          aria-label="Kanban columns"
+          className="grid grid-cols-1 items-start gap-4 md:grid-cols-2 xl:grid-cols-5"
+        >
           {APPLICATION_STATUSES.map((columnStatus) => {
             const items = applications.filter(
               (app) => app.status === columnStatus
             );
             const isDropTarget = dragOverStatus === columnStatus;
+            const meta = COLUMN_META[columnStatus] || COLUMN_META.Applied;
+            const ColumnIcon = meta.icon;
 
             return (
-              <Card
+              <div
                 key={columnStatus}
                 onDragOver={(e) => {
                   e.preventDefault();
@@ -214,106 +286,136 @@ export default function Kanban() {
                     setDraggedId('');
                   }
                 }}
-                className={`flex flex-col transition ${
-                  isDropTarget ? 'ring-2 ring-indigo-500 bg-indigo-50/20' : ''
+                className={`flex flex-col gap-3 rounded-2xl border border-[#C7C4D8]/60 bg-[#F5F2FF] p-3 transition dark:border-[#464555]/60 dark:bg-[#1B1B24] ${
+                  isDropTarget
+                    ? 'bg-[#EAE6F4] ring-2 ring-[#3525CD] dark:bg-[#2A2933]/75 dark:ring-[#C3C0FF]'
+                    : ''
                 }`}
               >
-                <CardHeader className="px-4 py-3">
-                  <Badge variant={columnStatus}>{columnStatus}</Badge>
-                  <span className="font-mono text-xs font-medium text-slate-500 tabular-nums">
+                {/* Column Header */}
+                <div className="flex items-center justify-between px-1 py-1">
+                  <div className="flex items-center gap-2">
+                    <div
+                      className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${meta.iconBox}`}
+                    >
+                      <ColumnIcon className="h-4 w-4" aria-hidden="true" />
+                    </div>
+                    <h2 className="font-display text-sm font-semibold text-[#1B1B24] dark:text-[#E4E1EE]">
+                      {meta.label}
+                    </h2>
+                  </div>
+                  <span className="font-mono text-xs font-medium text-[#464555] tabular-nums dark:text-[#C7C4D8]">
                     {items.length}
                   </span>
-                </CardHeader>
+                </div>
 
-                <CardContent className="flex-1 space-y-3 p-3">
+                {/* Column Cards */}
+                <div className="flex flex-col gap-3">
                   {items.length === 0 ? (
                     <EmptyState
                       icon={KanbanIcon}
                       title="Empty stage"
-                      description="Drag a card here or switch an application's status."
+                      description="Drag a card here or update a role's status."
                       className="px-3 py-8"
                     />
                   ) : (
                     items.map((app) => {
                       const isUpdating = updatingId === app._id;
+                      const initial =
+                        (app.company || '?').trim().charAt(0).toUpperCase() ||
+                        '?';
                       const interviewCountdown = app.interviewDate
                         ? formatInterviewCountdown(app.interviewDate)
                         : '';
+                      const footerDateLabel =
+                        app.status === 'Interview' && interviewCountdown
+                          ? interviewCountdown.toUpperCase()
+                          : app.status === 'Selected'
+                            ? 'FINAL ROUND'
+                            : formatMonoDate(
+                                app.status === 'Interview' && app.interviewDate
+                                  ? app.interviewDate
+                                  : app.appliedDate
+                              );
+                      const highlightDate =
+                        app.status === 'Interview' &&
+                        Boolean(interviewCountdown);
 
                       return (
-                        <div
+                        <article
                           key={app._id}
                           draggable={!isUpdating}
-                          title="Drag to move to another status column"
+                          title="Drag to move to another stage"
                           onDragStart={() => setDraggedId(app._id)}
                           onDragEnd={() => {
                             setDraggedId('');
                             setDragOverStatus('');
                           }}
-                          className={`cursor-grab rounded-lg border border-slate-200 bg-white p-3.5 shadow-xs transition hover:border-slate-300 active:cursor-grabbing ${
+                          className={`kanban-3d-card flex cursor-grab flex-col gap-2.5 rounded-2xl border border-[#C7C4D8]/60 bg-white p-3.5 shadow-xs hover:border-[#3525CD]/55 active:cursor-grabbing dark:border-[#464555]/60 dark:bg-[#1F1F28] dark:hover:border-[#C3C0FF]/60 ${
                             isUpdating ? 'opacity-70' : ''
                           }`}
                         >
-                          <div className="flex items-start justify-between gap-2">
-                            <Link
-                              to={`/applications/${app._id}`}
-                              className="text-sm font-semibold text-slate-900 hover:text-indigo-600 hover:underline"
-                            >
-                              {app.company}
-                            </Link>
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex min-w-0 items-center gap-2.5">
+                              <div
+                                className={`font-display flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-sm font-semibold ${meta.avatarBox}`}
+                              >
+                                {initial}
+                              </div>
+                              <div className="min-w-0">
+                                <h3 className="truncate text-sm font-semibold text-[#1B1B24] dark:text-[#E4E1EE]">
+                                  <Link
+                                    to={`/applications/${app._id}`}
+                                    className="hover:text-[#3525CD] hover:underline dark:hover:text-[#C3C0FF]"
+                                  >
+                                    {app.company}
+                                  </Link>
+                                </h3>
+                                <p className="truncate text-xs text-[#464555] dark:text-[#C7C4D8]">
+                                  {app.position}
+                                </p>
+                              </div>
+                            </div>
                             {isUpdating && (
-                              <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-indigo-600" />
+                              <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-[#3525CD] dark:text-[#C3C0FF]" />
                             )}
                           </div>
 
-                          <p className="mt-0.5 text-xs font-medium text-slate-600">
-                            {app.position}
-                          </p>
-
-                          <div className="mt-2 space-y-1 text-xs text-slate-400">
-                            <p className="tabular-nums">
-                              {app.jobType} &middot;{' '}
-                              {formatDate(app.appliedDate)}
-                            </p>
-                            {app.location && (
-                              <p className="inline-flex items-center gap-1">
-                                <MapPin className="h-3 w-3" />
-                                {app.location}
-                              </p>
-                            )}
-                            {app.interviewDate && (
-                              <p className="inline-flex items-center gap-1 font-medium text-amber-700 tabular-nums">
-                                <CalendarClock className="h-3 w-3" />
-                                {formatDate(app.interviewDate)}
-                                {interviewCountdown
-                                  ? ` (${interviewCountdown})`
-                                  : ''}
-                              </p>
-                            )}
+                          <div className="flex items-center justify-between gap-2 border-t border-[#C7C4D8]/40 pt-2.5 dark:border-[#464555]/40">
+                            <span
+                              className={`font-mono text-[11px] font-medium tabular-nums ${
+                                highlightDate
+                                  ? 'text-[#3525CD] dark:text-[#C3C0FF]'
+                                  : 'text-[#777587] dark:text-[#918FA1]'
+                              }`}
+                            >
+                              {footerDateLabel}
+                            </span>
+                            <Badge variant={app.status}>
+                              {meta.badgeLabel}
+                            </Badge>
                           </div>
 
-                          <div className="mt-3 border-t border-slate-100 pt-2.5">
-                            <Select
-                              aria-label={`Change status for ${app.company}`}
-                              title="Change application status"
-                              value={app.status}
-                              disabled={isUpdating}
-                              options={APPLICATION_STATUSES}
-                              onChange={(e) =>
-                                handleStatusChange(app._id, e.target.value)
-                              }
-                              className="py-1.5 text-xs"
-                            />
-                          </div>
-                        </div>
+                          <Select
+                            aria-label={`Change status for ${app.company}`}
+                            title="Move stage"
+                            value={app.status}
+                            disabled={isUpdating}
+                            options={APPLICATION_STATUSES}
+                            onChange={(e) =>
+                              handleStatusChange(app._id, e.target.value)
+                            }
+                            className="py-1 text-xs"
+                          />
+                        </article>
                       );
                     })
                   )}
-                </CardContent>
-              </Card>
+                </div>
+              </div>
             );
           })}
-        </div>
+        </section>
       )}
 
       <Modal

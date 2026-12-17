@@ -6,6 +6,7 @@ import { fileURLToPath, pathToFileURL } from 'url';
 import connectDB from './config/db.js';
 import healthRoutes from './routes/healthRoutes.js';
 import applicationRoutes from './routes/applicationRoutes.js';
+import analyticsRoutes from './routes/analyticsRoutes.js';
 import { notFound } from './middleware/notFoundMiddleware.js';
 import { errorHandler } from './middleware/errorMiddleware.js';
 import { ApiError } from './utils/apiError.js';
@@ -55,6 +56,7 @@ app.use(express.urlencoded({ extended: true }));
 // API routes
 app.use('/api/health', healthRoutes);
 app.use('/api/applications', applicationRoutes);
+app.use('/api/analytics', analyticsRoutes);
 
 // Centralized 404 and error handling middleware
 app.use(notFound);

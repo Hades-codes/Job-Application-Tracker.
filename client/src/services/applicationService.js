@@ -30,8 +30,13 @@ export const deleteApplication = async (id) => {
   return data;
 };
 
-export const getApplicationStats = async () => {
-  const { data } = await api.get('/applications/stats');
+export const getApplicationStats = async (params = {}) => {
+  const { data } = await api.get('/applications/stats', { params });
+  return data;
+};
+
+export const getAnalyticsOverview = async (params = {}) => {
+  const { data } = await api.get('/analytics/overview', { params });
   return data;
 };
 

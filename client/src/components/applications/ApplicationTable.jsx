@@ -12,7 +12,7 @@ export default function ApplicationTable({
     <div className="overflow-x-auto">
       <table className="w-full min-w-[760px] border-collapse text-left text-sm">
         <thead>
-          <tr className="border-b border-slate-200 bg-slate-50/80 text-xs font-semibold text-slate-500">
+          <tr className="border-b border-[#C7C4D8]/50 bg-[#F5F2FF]/80 text-xs font-semibold text-[#464555] dark:border-[#464555]/60 dark:bg-[#2A2933] dark:text-[#C7C4D8]">
             <th className="px-4 py-3">Company</th>
             <th className="px-4 py-3">Position</th>
             <th className="px-4 py-3">Location</th>
@@ -22,26 +22,30 @@ export default function ApplicationTable({
             <th className="px-4 py-3 text-right">Actions</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-100">
+        <tbody className="divide-y divide-[#C7C4D8]/35 dark:divide-[#464555]/50">
           {applications.map((app) => (
             <tr
               key={app._id}
-              className="transition duration-150 hover:bg-slate-50/80"
+              className="transition duration-150 hover:bg-[#F5F2FF]/70 dark:hover:bg-[#2A2933]/60"
             >
-              <td className="px-4 py-3.5 font-medium text-slate-900">
+              <td className="px-4 py-3.5 font-semibold text-[#1B1B24] dark:text-[#E4E1EE]">
                 <Link
                   to={`/applications/${app._id}`}
-                  className="hover:text-indigo-600 hover:underline"
+                  className="hover:text-[#3525CD] hover:underline dark:hover:text-[#C3C0FF]"
                 >
                   {app.company}
                 </Link>
               </td>
-              <td className="px-4 py-3.5 text-slate-700">{app.position}</td>
-              <td className="px-4 py-3.5 text-slate-500">
+              <td className="px-4 py-3.5 text-[#1B1B24] dark:text-[#E4E1EE]">
+                {app.position}
+              </td>
+              <td className="px-4 py-3.5 text-[#464555] dark:text-[#C7C4D8]">
                 {app.location || '—'}
               </td>
-              <td className="px-4 py-3.5 text-slate-600">{app.jobType}</td>
-              <td className="px-4 py-3.5 text-slate-500 tabular-nums">
+              <td className="px-4 py-3.5 text-[#464555] dark:text-[#C7C4D8]">
+                {app.jobType}
+              </td>
+              <td className="font-mono px-4 py-3.5 text-xs uppercase text-[#464555] tabular-nums dark:text-[#C7C4D8]">
                 {formatDate(app.appliedDate)}
               </td>
               <td className="px-4 py-3.5">
@@ -53,7 +57,7 @@ export default function ApplicationTable({
                     to={`/applications/${app._id}`}
                     aria-label={`View ${app.company} details`}
                     title="View application details"
-                    className="rounded-lg p-1.5 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"
+                    className="rounded-[10px] p-1.5 text-[#464555] transition hover:bg-[#E3E0F4] hover:text-[#1B1B24] dark:text-[#C7C4D8] dark:hover:bg-[#35343E] dark:hover:text-[#E4E1EE]"
                   >
                     <Eye className="h-4 w-4" />
                   </Link>
@@ -62,7 +66,7 @@ export default function ApplicationTable({
                     onClick={() => onEdit(app)}
                     aria-label={`Edit ${app.company}`}
                     title="Edit application"
-                    className="rounded-lg p-1.5 text-slate-500 transition hover:bg-slate-100 hover:text-indigo-600"
+                    className="rounded-[10px] p-1.5 text-[#464555] transition hover:bg-[#E3E0F4] hover:text-[#3525CD] dark:text-[#C7C4D8] dark:hover:bg-[#35343E] dark:hover:text-[#C3C0FF]"
                   >
                     <Pencil className="h-4 w-4" />
                   </button>
@@ -71,7 +75,7 @@ export default function ApplicationTable({
                     onClick={() => onDelete(app)}
                     aria-label={`Delete ${app.company}`}
                     title="Delete application"
-                    className="rounded-lg p-1.5 text-slate-500 transition hover:bg-rose-50 hover:text-rose-600"
+                    className="rounded-[10px] p-1.5 text-[#464555] transition hover:bg-[#FFDAD6] hover:text-[#BA1A1A] dark:text-[#C7C4D8] dark:hover:bg-[#93000A] dark:hover:text-[#FFDAD6]"
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>

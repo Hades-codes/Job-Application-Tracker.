@@ -20,10 +20,12 @@ export default function Select({
       {label && (
         <label
           htmlFor={selectId}
-          className="block text-sm font-medium text-slate-700"
+          className="block text-sm font-semibold text-[#1B1B24] dark:text-[#E4E1EE]"
         >
           {label}
-          {props.required && <span className="ml-0.5 text-rose-500">*</span>}
+          {props.required && (
+            <span className="ml-0.5 text-[#BA1A1A] dark:text-[#FFB4AB]">*</span>
+          )}
         </label>
       )}
 
@@ -31,11 +33,11 @@ export default function Select({
         <select
           id={selectId}
           aria-invalid={Boolean(error)}
-          className={`w-full appearance-none rounded-lg border bg-white py-2 pr-9 pl-3 text-sm text-slate-900 transition duration-150 focus:outline-none focus:ring-2 ${
+          className={`w-full appearance-none rounded-[10px] border bg-white py-2.5 pr-9 pl-3.5 text-sm text-[#1B1B24] transition duration-150 focus:outline-none focus:ring-2 dark:bg-[#1B1B24] dark:text-[#E4E1EE] ${
             error
-              ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/20'
-              : 'border-slate-300 focus:border-indigo-500 focus:ring-indigo-500/20'
-          } disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500 ${className}`}
+              ? 'border-[#BA1A1A] focus:border-[#BA1A1A] focus:ring-[#BA1A1A]/20 dark:border-[#FFB4AB] dark:focus:border-[#FFB4AB] dark:focus:ring-[#FFB4AB]/20'
+              : 'border-[#C7C4D8] focus:border-[#3525CD] focus:ring-[#3525CD]/15 dark:border-[#464555] dark:focus:border-[#C3C0FF] dark:focus:ring-[#C3C0FF]/20'
+          } disabled:cursor-not-allowed disabled:bg-[#F5F2FF] disabled:text-[#777587] dark:disabled:bg-[#13121B] dark:disabled:text-[#918FA1] ${className}`}
           {...props}
         >
           {placeholder && <option value="">{placeholder}</option>}
@@ -51,14 +53,20 @@ export default function Select({
         </select>
         <ChevronDown
           aria-hidden="true"
-          className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-slate-400"
+          className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-[#464555] dark:text-[#C7C4D8]"
         />
       </div>
 
       {error ? (
-        <p className="text-xs font-medium text-rose-600">{error}</p>
+        <p className="text-xs font-medium text-[#BA1A1A] dark:text-[#FFB4AB]">
+          {error}
+        </p>
       ) : (
-        helperText && <p className="text-xs text-slate-500">{helperText}</p>
+        helperText && (
+          <p className="text-xs text-[#464555] dark:text-[#C7C4D8]">
+            {helperText}
+          </p>
+        )
       )}
     </div>
   );

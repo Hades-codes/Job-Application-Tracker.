@@ -1,5 +1,9 @@
 import mongoose from 'mongoose';
-import { APPLICATION_STATUSES, JOB_TYPES } from '../models/Application.js';
+import {
+  APPLICATION_STATUSES,
+  JOB_SOURCES,
+  JOB_TYPES,
+} from '../models/Application.js';
 import { ApiError } from './apiError.js';
 
 const STRING_FIELDS = [
@@ -7,6 +11,7 @@ const STRING_FIELDS = [
   'position',
   'location',
   'jobType',
+  'source',
   'status',
   'jobUrl',
   'recruiterName',
@@ -14,7 +19,7 @@ const STRING_FIELDS = [
   'notes',
 ];
 
-const DATE_FIELDS = ['appliedDate', 'interviewDate'];
+const DATE_FIELDS = ['appliedDate', 'responseDate', 'interviewDate'];
 
 const ALLOWED_FIELDS = [...STRING_FIELDS, ...DATE_FIELDS];
 
@@ -24,6 +29,26 @@ export const escapeRegex = (value) =>
 export const validateObjectId = (id, label = 'application') => {
   if (!mongoose.Types.ObjectId.isValid(id)) {
     throw new ApiError(400, `Invalid ${label} ID format`);
+  }
+};
+
+export const toUtcDayTimestamp = (value) => {
+  if (!value) return null;
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return null;
+  return Date.UTC(
+    parsed.getUTCFullYear(),
+    parsed.getUTCMonth(),
+    parsed.getUTCDate()
+  );
+};
+
+export const assertChronologicalResponseDate = (appliedDate, responseDate) => {
+  if (!appliedDate || !responseDate) return;
+  const appliedDay = toUtcDayTimestamp(appliedDate);
+  const responseDay = toUtcDayTimestamp(responseDate);
+  if (appliedDay !== null && responseDay !== null && responseDay < appliedDay) {
+    throw new ApiError(400, 'Response date cannot be earlier than applied date');
   }
 };
 
@@ -72,6 +97,13 @@ export const pickApplicationPayload = (body, { isUpdate = false } = {}) => {
         );
       }
 
+      if (field === 'source' && trimmed && !JOB_SOURCES.includes(trimmed)) {
+        throw new ApiError(
+          400,
+          `Source must be one of: ${JOB_SOURCES.join(', ')}`
+        );
+      }
+
       if (field === 'status' && !APPLICATION_STATUSES.includes(trimmed)) {
         throw new ApiError(
           400,
@@ -110,8 +142,19 @@ export const pickApplicationPayload = (body, { isUpdate = false } = {}) => {
     if (!payload.position) {
       throw new ApiError(400, 'Job position is required');
     }
-  } else if (Object.keys(payload).length === 0) {
-    throw new ApiError(400, 'No valid fields provided for update');
+    if (payload.responseDate) {
+      assertChronologicalResponseDate(
+        payload.appliedDate || new Date(),
+        payload.responseDate
+      );
+    }
+  } else {
+    if (Object.keys(payload).length === 0) {
+      throw new ApiError(400, 'No valid fields provided for update');
+    }
+    if (payload.appliedDate && payload.responseDate) {
+      assertChronologicalResponseDate(payload.appliedDate, payload.responseDate);
+    }
   }
 
   return payload;

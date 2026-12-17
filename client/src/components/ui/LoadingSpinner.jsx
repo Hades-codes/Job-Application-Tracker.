@@ -16,16 +16,22 @@ export default function LoadingSpinner({
 
   if (fullPage) {
     return (
-      <div className="flex min-h-[280px] flex-col items-center justify-center gap-3 text-slate-500">
-        <Loader2 className={`${spinnerSize} animate-spin text-indigo-600`} />
+      <div className="flex min-h-[280px] flex-col items-center justify-center gap-3 text-[#464555] dark:text-[#C7C4D8]">
+        <Loader2
+          className={`${spinnerSize} animate-spin text-[#3525CD] dark:text-[#C3C0FF]`}
+        />
         {label && <p className="text-sm font-medium">{label}</p>}
       </div>
     );
   }
 
   return (
-    <div className={`inline-flex items-center gap-2 text-slate-600 ${className}`}>
-      <Loader2 className={`${spinnerSize} animate-spin text-indigo-600`} />
+    <div
+      className={`inline-flex items-center gap-2 text-[#464555] dark:text-[#C7C4D8] ${className}`}
+    >
+      <Loader2
+        className={`${spinnerSize} animate-spin text-[#3525CD] dark:text-[#C3C0FF]`}
+      />
       {label && <span className="text-sm">{label}</span>}
     </div>
   );

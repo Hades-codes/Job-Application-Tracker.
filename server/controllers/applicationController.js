@@ -5,6 +5,7 @@ import Application, {
 import { ApiError } from '../utils/apiError.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import {
+  assertChronologicalResponseDate,
   escapeRegex,
   pickApplicationPayload,
   validateObjectId,
@@ -149,6 +150,20 @@ export const updateApplication = asyncHandler(async (req, res) => {
 
   const payload = pickApplicationPayload(req.body, { isUpdate: true });
 
+  if ('appliedDate' in payload || 'responseDate' in payload) {
+    const existing = await Application.findById(req.params.id).select(
+      'appliedDate responseDate'
+    );
+    if (!existing) {
+      throw new ApiError(404, 'Application not found');
+    }
+    const nextAppliedDate =
+      'appliedDate' in payload ? payload.appliedDate : existing.appliedDate;
+    const nextResponseDate =
+      'responseDate' in payload ? payload.responseDate : existing.responseDate;
+    assertChronologicalResponseDate(nextAppliedDate, nextResponseDate);
+  }
+
   const application = await Application.findByIdAndUpdate(
     req.params.id,
     payload,
@@ -187,11 +202,28 @@ export const deleteApplication = asyncHandler(async (req, res) => {
   });
 });
 
-// @desc    Get aggregated application statistics
+// @desc    Get aggregated application statistics (supports optional ?range=30d|90d|all)
 // @route   GET /api/applications/stats
-export const getApplicationStats = asyncHandler(async (_req, res) => {
+export const getApplicationStats = asyncHandler(async (req, res) => {
   const startOfToday = new Date();
   startOfToday.setUTCHours(0, 0, 0, 0);
+
+  const rawRange =
+    typeof req.query.range === 'string'
+      ? req.query.range.trim().toLowerCase()
+      : 'all';
+
+  if (!['30d', '90d', 'all'].includes(rawRange)) {
+    throw new ApiError(400, 'Invalid range filter. Allowed: 30d, 90d, all');
+  }
+
+  const baseMatch = {};
+  if (rawRange === '30d' || rawRange === '90d') {
+    const days = rawRange === '30d' ? 30 : 90;
+    const cutoff = new Date(startOfToday);
+    cutoff.setUTCDate(cutoff.getUTCDate() - (days - 1));
+    baseMatch.appliedDate = { $gte: cutoff };
+  }
 
   const [
     totalApplications,
@@ -201,16 +233,23 @@ export const getApplicationStats = asyncHandler(async (_req, res) => {
     scheduledInterviewsCount,
     upcomingInterviewsCount,
   ] = await Promise.all([
-    Application.countDocuments(),
+    Application.countDocuments(baseMatch),
     Application.aggregate([
+      ...(Object.keys(baseMatch).length > 0 ? [{ $match: baseMatch }] : []),
       { $group: { _id: '$status', count: { $sum: 1 } } },
     ]),
     Application.aggregate([
+      ...(Object.keys(baseMatch).length > 0 ? [{ $match: baseMatch }] : []),
       { $group: { _id: '$jobType', count: { $sum: 1 } } },
     ]),
     Application.aggregate([
       {
-        $match: { appliedDate: { $ne: null } },
+        $match: {
+          ...baseMatch,
+          appliedDate: baseMatch.appliedDate
+            ? { $ne: null, ...baseMatch.appliedDate }
+            : { $ne: null },
+        },
       },
       {
         $group: {
@@ -223,9 +262,14 @@ export const getApplicationStats = asyncHandler(async (_req, res) => {
       { $sort: { _id: 1 } },
     ]),
     Application.countDocuments({
-      $or: [{ status: 'Interview' }, { interviewDate: { $ne: null } }],
+      ...baseMatch,
+      $or: [
+        { status: { $in: ['Interview', 'Selected', 'Offer Received'] } },
+        { interviewDate: { $ne: null } },
+      ],
     }),
     Application.countDocuments({
+      ...baseMatch,
       interviewDate: { $ne: null, $gte: startOfToday },
       status: { $ne: 'Rejected' },
     }),
