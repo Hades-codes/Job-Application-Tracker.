@@ -1,4 +1,4 @@
-import 'dotenv/config';
+import dotenv from 'dotenv';
 import express from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -6,12 +6,20 @@ import { createServer as createViteServer } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import healthRoutes from './server/routes/healthRoutes.js';
+import applicationRoutes from './server/routes/applicationRoutes.js';
 import connectDB from './server/config/db.js';
 import { notFound } from './server/middleware/notFoundMiddleware.js';
 import { errorHandler } from './server/middleware/errorMiddleware.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+
+const rootEnv = dotenv.config({ path: path.resolve(__dirname, '.env') });
+const serverEnv = dotenv.config({ path: path.resolve(__dirname, 'server/.env') });
+const fileMongoUri = serverEnv.parsed?.MONGO_URI || rootEnv.parsed?.MONGO_URI;
+if (fileMongoUri) {
+  process.env.MONGO_URI = fileMongoUri;
+}
 
 async function startPreviewServer() {
   if (process.env.MONGO_URI) {
@@ -21,16 +29,19 @@ async function startPreviewServer() {
       const msg = error instanceof Error ? error.message : String(error);
       console.error(`Preview MongoDB connection skipped: ${msg}`);
     }
+  } else {
+    console.warn('Preview MongoDB skipped: MONGO_URI not found in .env');
   }
 
   const app = express();
-  const PORT = 3000;
+  const PORT = Number(process.env.PREVIEW_PORT) || 3000;
 
   app.use(express.json());
   app.use(express.urlencoded({ extended: true }));
 
   // Mount JobTrack backend API routes
   app.use('/api/health', healthRoutes);
+  app.use('/api/applications', applicationRoutes);
   app.use('/api', notFound);
 
   const clientRoot = path.resolve(__dirname, 'client');

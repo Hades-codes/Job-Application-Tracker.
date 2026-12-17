@@ -1,18 +1,40 @@
-import 'dotenv/config';
+import dotenv from 'dotenv';
 import express from 'express';
 import cors from 'cors';
-import { pathToFileURL } from 'url';
+import path from 'path';
+import { fileURLToPath, pathToFileURL } from 'url';
 import connectDB from './config/db.js';
 import healthRoutes from './routes/healthRoutes.js';
+import applicationRoutes from './routes/applicationRoutes.js';
 import { notFound } from './middleware/notFoundMiddleware.js';
 import { errorHandler } from './middleware/errorMiddleware.js';
+import { ApiError } from './utils/apiError.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+const serverEnv = dotenv.config({ path: path.resolve(__dirname, '.env') });
+const rootEnv = dotenv.config({ path: path.resolve(__dirname, '../.env') });
+if (!process.env.MONGO_URI?.trim()) {
+  const fileMongoUri = serverEnv.parsed?.MONGO_URI || rootEnv.parsed?.MONGO_URI;
+  if (fileMongoUri) {
+    process.env.MONGO_URI = fileMongoUri;
+  }
+}
 
 const app = express();
 
+const normalizeOrigin = (url) => url.trim().replace(/\/+$/, '');
+
+const envOrigins = (process.env.CLIENT_URL || 'http://localhost:5173')
+  .split(',')
+  .map(normalizeOrigin)
+  .filter(Boolean);
+
 const allowedOrigins = [
-  process.env.CLIENT_URL || 'http://localhost:5173',
-  process.env.APP_URL,
-].filter(Boolean);
+  ...envOrigins,
+  ...(process.env.APP_URL ? [normalizeOrigin(process.env.APP_URL)] : []),
+];
 
 app.use(
   cors({
@@ -21,7 +43,7 @@ app.use(
       if (!origin || allowedOrigins.includes(origin)) {
         return callback(null, true);
       }
-      return callback(new Error('Not allowed by CORS'));
+      return callback(new ApiError(403, 'Not allowed by CORS'));
     },
     credentials: true,
   })
@@ -32,6 +54,7 @@ app.use(express.urlencoded({ extended: true }));
 
 // API routes
 app.use('/api/health', healthRoutes);
+app.use('/api/applications', applicationRoutes);
 
 // Centralized 404 and error handling middleware
 app.use(notFound);
