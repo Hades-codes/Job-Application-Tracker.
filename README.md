@@ -2,7 +2,7 @@
 
 ## 1. Project Name and Description
 
-**JobTrack** is a MERN stack web application that helps job seekers manage and track their job applications in one place. Users can organize applications, monitor recruitment progress, manage interviews, and analyze their job-search activity.
+**JobTrack** is a MERN stack web application that helps job seekers manage and track their job applications in one place. Users can organize applications, monitor recruitment progress, and analyze their job-search activity.
 
 ## 2. Features and Functionality
 
@@ -11,7 +11,6 @@
 - Track application statuses: Applied, Interview, Selected, Rejected, and Offer Received.
 - Search, filter, sort, and paginate applications.
 - Kanban board for visual application tracking.
-- Interview scheduling and calendar.
 - Follow-up reminders.
 - Application activity timeline.
 - Smart Application Insights:
@@ -37,8 +36,8 @@
 ## 4. Application Architecture
 
 JobTrack follows the MERN stack architecture.
-<img width="1400" height="1000" alt="image" src="https://github.com/user-attachments/assets/db46119f-4e94-48ac-993a-b731ea3858df" />
 
+![JobTrack Application Architecture](https://github.com/user-attachments/assets/db46119f-4e94-48ac-993a-b731ea3858df)
 
 - **React:** Handles the user interface and frontend interactions.
 - **Node.js and Express.js:** Handle backend logic and REST APIs.
@@ -124,22 +123,17 @@ Add screenshots of your actual application in the `docs/screenshots/snapshots` d
 
 <img width="1861" height="827" alt="Screenshot 2026-12-18 143120" src="https://github.com/user-attachments/assets/465a8f5e-33c1-44a8-b2a9-5f8093864b0d" />
 
-
 ### Application Management
 
-![Applications](docs/screenshots/applications.png)
+<img width="1896" height="847" alt="Screenshot 2026-12-18 143741" src="https://github.com/user-attachments/assets/8b932e9b-dd00-4c50-b44f-26b3a7a67023" />
 
 ### Kanban Board
 
-![Kanban Board](docs/screenshots/kanban.png)
-
-### Interview Calendar
-
-![Interview Calendar](docs/screenshots/calendar.png)
+<img width="1907" height="835" alt="Screenshot 2026-12-18 143851" src="https://github.com/user-attachments/assets/401362e5-17bc-4675-af98-be0c5cb49a20" />
 
 ### Smart Application Insights
 
-![Analytics](docs/screenshots/insights.png)
+<img width="365" height="703" alt="Screenshot 2026-12-18 144741" src="https://github.com/user-attachments/assets/16b84dc5-a3ec-4105-907a-4d4a39ed80de" />
 
 **Live Demo:** [Add your deployed application URL]
 
@@ -150,19 +144,15 @@ Add screenshots of your actual application in the `docs/screenshots/snapshots` d
 Code0 was used as an AI-assisted development tool during the development of JobTrack.
 
 It supported code understanding, implementation, and debugging. AI-generated suggestions were reviewed and tested before being integrated into the project.
-For more info refer (doc/code0-development-log.md)
+
+For more information, refer to `docs/code0-development-log.md`.
 
 ### Specific Code0 Development Tasks
 
 1. **Project Architecture:** Used Code0 to review the project structure and understand the frontend and backend organization.
-
 2. **Backend API Development:** Used Code0 to assist with REST API implementation and backend code improvements.
-
 3. **MongoDB Integration:** Used Code0 to assist with database integration and data handling.
-
 4. **Frontend Development:** Used Code0 to assist with React components and frontend improvements.
-
 5. **Debugging and Code Review:** Used Code0 to identify issues, review suggested fixes, and improve code quality.
 
 The implementation was independently reviewed and tested to verify functionality.
-
