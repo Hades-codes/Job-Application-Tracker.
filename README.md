@@ -2,7 +2,7 @@
 
 JobTrack is a full-stack MERN (MongoDB, Express.js, React, Node.js) web application for organizing, tracking, and analyzing job and internship applications in one centralized workspace.
 
-Built for the **Frigga Cloud Labs Software Developer Intern Technical Assessment**.
+
 
 ---
 
