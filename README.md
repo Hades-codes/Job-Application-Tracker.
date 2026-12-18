@@ -38,25 +38,8 @@
 
 JobTrack follows the MERN stack architecture.
 
-```text
-React Frontend
-      |
-      | HTTP Requests (Axios)
-      v
-Express.js Backend
-      |
-      v
-API Routes
-      |
-      v
-Controllers
-      |
-      v
-Mongoose Models
-      |
-      v
-MongoDB Database
-```
+<img width="1536" height="1000" alt="image" src="https://github.com/user-attachments/assets/db46119f-4e94-48ac-993a-b731ea3858df" />
+
 
 - **React:** Handles the user interface and frontend interactions.
 - **Node.js and Express.js:** Handle backend logic and REST APIs.
