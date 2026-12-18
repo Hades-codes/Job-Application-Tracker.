@@ -38,7 +38,7 @@
 
 JobTrack follows the MERN stack architecture.
 
-<img width="1536" height="1000" alt="image" src="https://github.com/user-attachments/assets/db46119f-4e94-48ac-993a-b731ea3858df" />
+<img width="1400" height="1000" alt="image" src="https://github.com/user-attachments/assets/db46119f-4e94-48ac-993a-b731ea3858df" />
 
 
 - **React:** Handles the user interface and frontend interactions.
