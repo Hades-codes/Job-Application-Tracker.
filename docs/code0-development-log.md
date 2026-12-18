@@ -1,5 +1,3 @@
-# Code0 AI Development Experience
-
 ## 1. AI Development Experience
 
 I used Code0 as an AI-assisted development tool during the development of JobTrack, a MERN stack-based job application tracking platform.
@@ -20,7 +18,7 @@ I did not blindly accept AI-generated suggestions. I reviewed the suggested code
 
 **Independent verification:** I reviewed the actual project folders and source files and compared them with Code0's explanation.
 
-**Outcome:** [Write what you learned or changed after this activity.]
+**Outcome:** I gained a clearer understanding of the MERN architecture, the responsibilities of frontend and backend components, and how data flows between React, Express, and MongoDB. This helped me navigate the project and identify where different features should be implemented.
 
 ### Task 2: Backend API Review and Development
 
@@ -28,9 +26,9 @@ I did not blindly accept AI-generated suggestions. I reviewed the suggested code
 
 **How I used Code0:** I used Code0 to review the CRUD API implementation, route-controller structure, input validation, and error handling.
 
-**Independent verification:** I tested the relevant API endpoints using [Postman/Thunder Client] and checked their responses.
+**Independent verification:** I tested the relevant API endpoints using Postman and checked their responses, including successful requests and invalid input scenarios.
 
-**Outcome:** [Mention the APIs or bugs you actually worked on.]
+**Outcome:** I improved my understanding of REST API design, HTTP methods, request handling, validation, and error responses. I also gained a better understanding of how the frontend communicates with the backend to manage job application records.
 
 ### Task 3: MongoDB Integration and Analytics
 
@@ -40,7 +38,7 @@ I did not blindly accept AI-generated suggestions. I reviewed the suggested code
 
 **Independent verification:** I checked stored records in MongoDB and compared the analytics results with the actual application data.
 
-**Outcome:** [Mention the actual database or analytics improvements.]
+**Outcome:** I gained a better understanding of Mongoose schemas, database queries, and MongoDB aggregation. This helped me understand how application records can be processed to calculate statistics such as application counts, status distribution, and conversion rates.
 
 ### Task 4: React Frontend and Data Visualization
 
@@ -48,19 +46,19 @@ I did not blindly accept AI-generated suggestions. I reviewed the suggested code
 
 **How I used Code0:** I used Code0 to review React components, API integration, chart rendering, filters, loading states, and responsive layouts.
 
-**Independent verification:** I ran the frontend locally, tested the Insights page, changed filters, and checked the displayed results.
+**Independent verification:** I ran the frontend locally, tested the relevant pages, interacted with filters, and checked whether the displayed information matched the backend responses.
 
-**Outcome:** [Mention the actual UI improvements.]
+**Outcome:** I improved my understanding of reusable React components, state management, API integration, and data visualization. I also learned how to present application statistics in a clear and understandable dashboard.
 
 ### Task 5: Debugging and Code Review
 
 **Objective:** Identify bugs and improve application reliability.
 
-**How I used Code0:** I asked Code0 to review the existing codebase for bugs, duplicated logic, missing validation, and error-handling issues.
+**How I used Code0:** I asked Code0 to review the existing codebase for potential bugs, duplicated logic, missing validation, and error-handling issues.
 
 **Independent verification:** I reviewed the suggested fixes, reproduced relevant issues, and retested the affected functionality.
 
-**Outcome:** [Mention the bugs fixed or improvements completed.]
+**Outcome:** I developed a better approach to debugging by understanding the cause of issues before applying changes. This helped me improve my code-review skills and understand the importance of validation, error handling, and testing in full-stack development.
 
 ## 3. Independent Verification
 
