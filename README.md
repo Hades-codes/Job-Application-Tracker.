@@ -136,9 +136,9 @@ Add screenshots of your actual application in the `docs/screenshots/snapshots` d
 <img width="300" height="500" alt="Screenshot 2026-12-18 144741" src="https://github.com/user-attachments/assets/99c61407-f5ab-488b-a4c3-134622779629" />
 
 
-**Live Demo:** (https://job-application-tracker-vzeb.vercel.app/)
+**Live Demo:** (https://job-application-tracker-vzeb.vercel.app/
 
-**Demo Video:** "C:\Users\vinee\Videos\Captures\JobTrack — Job Application Tracker - Google Chrome 2026-12-18 22-10-03.mp4"
+**Demo Video:** https://drive.google.com/file/d/1HHnxsaskPIdg_xHlRNlenDw6S6_AYVqz/view?usp=sharing
 
 ## 8. AI Development Experience – Code0
 
