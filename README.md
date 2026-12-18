@@ -167,6 +167,7 @@ Add screenshots of your actual application in the `docs/screenshots/` directory.
 Code0 was used as an AI-assisted development tool during the development of JobTrack.
 
 It supported code understanding, implementation, and debugging. AI-generated suggestions were reviewed and tested before being integrated into the project.
+For more info refer (doc/code0-development-log.md)
 
 ### Specific Code0 Development Tasks
 
