@@ -136,7 +136,7 @@ Add screenshots of your actual application in the `docs/screenshots/snapshots` d
 <img width="300" height="500" alt="Screenshot 2026-12-18 144741" src="https://github.com/user-attachments/assets/99c61407-f5ab-488b-a4c3-134622779629" />
 
 
-**Live Demo:** [Add your deployed application URL]
+**Live Demo:** [[Add your deployed application URL](https://job-application-tracker-vzeb.vercel.app/)]
 
 **Demo Video:** [Add your demonstration video URL]
 
