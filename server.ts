@@ -23,13 +23,14 @@ if (fileMongoUri) {
 }
 
 async function startPreviewServer() {
+  let dbReadyPromise: Promise<unknown> | null = null;
+
   if (process.env.MONGO_URI) {
-    try {
-      await connectDB();
-    } catch (error) {
+    dbReadyPromise = connectDB().catch((error) => {
       const msg = error instanceof Error ? error.message : String(error);
       console.error(`Preview MongoDB connection skipped: ${msg}`);
-    }
+      return null;
+    });
   } else {
     console.warn('Preview MongoDB skipped: MONGO_URI not found in .env');
   }
@@ -39,6 +40,13 @@ async function startPreviewServer() {
 
   app.use(express.json());
   app.use(express.urlencoded({ extended: true }));
+
+  app.use('/api', async (_req, _res, next) => {
+    if (dbReadyPromise) {
+      await dbReadyPromise;
+    }
+    next();
+  });
 
   // Mount JobTrack backend API routes
   app.use('/api/health', healthRoutes);
@@ -54,6 +62,20 @@ async function startPreviewServer() {
       root: clientRoot,
       configFile: false,
       plugins: [react(), tailwindcss()],
+      optimizeDeps: {
+        include: [
+          'react',
+          'react-dom',
+          'react-dom/client',
+          'react-router-dom',
+          'recharts',
+          'lucide-react',
+          'axios',
+        ],
+      },
+      resolve: {
+        dedupe: ['react', 'react-dom'],
+      },
       server: {
         middlewareMode: true,
         hmr: process.env.DISABLE_HMR !== 'true',

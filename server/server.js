@@ -32,8 +32,19 @@ const envOrigins = (process.env.CLIENT_URL || 'http://localhost:5173')
   .map(normalizeOrigin)
   .filter(Boolean);
 
+const vercelOrigins = [
+  process.env.VERCEL_URL,
+  process.env.VERCEL_BRANCH_URL,
+  process.env.VERCEL_PROJECT_PRODUCTION_URL,
+]
+  .filter(Boolean)
+  .map((host) =>
+    normalizeOrigin(host.startsWith('http') ? host : `https://${host}`)
+  );
+
 const allowedOrigins = [
   ...envOrigins,
+  ...vercelOrigins,
   ...(process.env.APP_URL ? [normalizeOrigin(process.env.APP_URL)] : []),
 ];
 
@@ -52,6 +63,21 @@ app.use(
 
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+
+// Ensure MongoDB connection is ready when running as an imported Vercel Express service
+app.use('/api', async (req, _res, next) => {
+  try {
+    await connectDB();
+    return next();
+  } catch (error) {
+    if (req.path === '/health') {
+      return next();
+    }
+    const message =
+      error instanceof Error ? error.message : 'Database connection unavailable';
+    return next(new ApiError(503, message));
+  }
+});
 
 // API routes
 app.use('/api/health', healthRoutes);
