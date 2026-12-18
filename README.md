@@ -79,20 +79,8 @@ Job seekers and students applying across dozens of companies often rely on scatt
 
 JobTrack follows a decoupled client–server MVC + service architecture:
 
-```text
-React SPA (client/)
-   │  Axios HTTP/JSON (/api/*)
-   ▼
-Express REST API (server/)
-   ├── routes/        -> Endpoint routing (/api/health, /api/applications/*, /api/analytics/*)
-   ├── controllers/   -> Request validation, response formatting
-   ├── services/      -> analyticsService.js (MongoDB $facet pipelines & time-series zero-filling)
-   ├── utils/         -> Input validation, ObjectId checks, async error wrappers
-   ├── middleware/    -> 404 handler & centralized JSON error formatter
-   └── models/        -> Mongoose schema, validators, and indexes
-   │
-   ▼
-MongoDB Atlas (jobtrack database)
+<img width="1536" height="1024" alt="image" src="https://github.com/user-attachments/assets/cb538b3a-b3ce-4dd8-95f4-5d9cd6d1a1af" />
+
 ```
 
 > **Note:** During local development, `client/vite.config.js` proxies `/api/*` requests to `http://localhost:5000`. In standalone production hosting, `VITE_API_URL` points the React build to the deployed Express API URL, while `CLIENT_URL` configures Express CORS.
