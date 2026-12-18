@@ -1,4 +1,5 @@
 import { Route, Routes } from 'react-router-dom';
+import { SpeedInsights } from '@vercel/speed-insights/react';
 import { ThemeProvider } from './context/ThemeContext.jsx';
 import { ToastProvider } from './context/ToastContext.jsx';
 import { MainLayout } from './components/layout';
@@ -25,6 +26,7 @@ export default function App() {
             <Route path="*" element={<NotFound />} />
           </Route>
         </Routes>
+        <SpeedInsights />
       </ToastProvider>
     </ThemeProvider>
   );
