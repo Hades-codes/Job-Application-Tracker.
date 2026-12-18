@@ -79,7 +79,7 @@ Job seekers and students applying across dozens of companies often rely on scatt
 
 JobTrack follows a decoupled client–server MVC + service architecture:
 
-<img width="1536" height="1024" alt="image" src="https://github.com/user-attachments/assets/cb538b3a-b3ce-4dd8-95f4-5d9cd6d1a1af" />
+<img width="1536" height="1000" alt="image" src="https://github.com/user-attachments/assets/cb538b3a-b3ce-4dd8-95f4-5d9cd6d1a1af" />
 
 ```
 
