@@ -2,7 +2,6 @@
 
 This document records the genuine development workflow for **JobTrack**, detailing how AI-assisted development (Code0) was used alongside independent verification and debugging.
 
-> **Note:** Sections marked with `[TODO: ...]` are intentional placeholders for you to fill in your own independent manual checks, edits, or Code0 session details before final submission. Never leave unverified claims.
 
 ---
 
