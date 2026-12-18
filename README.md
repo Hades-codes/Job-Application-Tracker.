@@ -122,7 +122,8 @@ Add screenshots of your actual application in the `docs/screenshots/` directory.
 
 ### Dashboard
 
-![Dashboard](docs/screenshots/dashboard.png)
+![Dashboard](<img width="1861" height="827" alt="Screenshot 2026-12-18 143120" src="https://github.com/user-attachments/assets/465a8f5e-33c1-44a8-b2a9-5f8093864b0d" />
+)
 
 ### Application Management
 
