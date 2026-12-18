@@ -133,7 +133,7 @@ Add screenshots of your actual application in the `docs/screenshots/snapshots` d
 
 ### Smart Application Insights
 
-<img width="730" height="1406" alt="Screenshot 2026-12-18 144741" src="https://github.com/user-attachments/assets/99c61407-f5ab-488b-a4c3-134622779629" />
+<img width="700" height="1300" alt="Screenshot 2026-12-18 144741" src="https://github.com/user-attachments/assets/99c61407-f5ab-488b-a4c3-134622779629" />
 
 
 **Live Demo:** [Add your deployed application URL]
