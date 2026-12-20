@@ -1,6 +1,6 @@
 # JobTrack – Job Application Tracker
 
-## 1. Project Name and Description
+## 1.Description
 
 **JobTrack** is a MERN stack web application that helps job seekers manage and track their job applications in one place. Users can organize applications, monitor recruitment progress, and analyze their job-search activity.
 
