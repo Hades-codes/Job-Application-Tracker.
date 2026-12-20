@@ -117,7 +117,6 @@ The backend usually runs at:
 
 ## 7. Screenshots or Demonstration
 
-Add screenshots of your actual application in the `docs/screenshots/snapshots` directory.
 
 ### Dashboard
 
